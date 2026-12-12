@@ -16,7 +16,7 @@ export function GalleryPage() {
   const { data, isPending, isError, refetch } = useGallery()
   const [editing, setEditing] = useState<GalleryItem | null>(null)
   return (
-    <SubPage title="Fotos y galería" intro="Estas fotos salen en “Mis trabajos” de tu página. Si unes una foto a un servicio, también sale junto a ese servicio.">
+    <SubPage wide title="Fotos y galería" intro="Estas fotos salen en “Mis trabajos” de tu página. Si unes una foto a un servicio, también sale junto a ese servicio.">
       <div className="flex flex-col gap-2">
         <PhotoUploadButton path="admin/gallery" invalidate={[galleryKey, ['public-catalog']]} />
         <p className="text-sm text-muted">Puedes elegir varias fotos a la vez. Se optimizan solas para que carguen rápido.</p>
@@ -30,7 +30,7 @@ export function GalleryPage() {
       ) : isError ? (
         <ErrorBox message="No se pudieron cargar las fotos." onRetry={() => refetch()} />
       ) : data.length ? (
-        <ul className="grid grid-cols-3 gap-2 md:grid-cols-4">
+        <ul className="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
           {data.map(g => (
             <li key={g.id}>
               <button type="button" onClick={() => setEditing(g)} className="relative block w-full" aria-label={`Editar foto${g.caption ? `: ${g.caption}` : ''}`}>

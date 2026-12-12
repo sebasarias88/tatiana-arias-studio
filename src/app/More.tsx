@@ -1,3 +1,4 @@
+import { cx } from '@/components/ui'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, BarChart3, Bell, CalendarClock, CalendarCog, CreditCard, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, Package, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -25,32 +26,32 @@ export function More() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="font-display text-4xl font-semibold">Más</h1>
-      <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
+      <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:bg-transparent lg:ring-0">
         {items.map(i => (
-          <li key={i.to} className="border-b border-nude/50 last:border-0">
-            <Link to={i.to} className="flex items-center gap-3 px-4 py-3.5 hover:bg-blush/40">
-              <span className="grid size-10 place-items-center rounded-full bg-blush text-wine">
+          <li key={i.to} className="border-b border-nude/50 last:border-0 lg:border-0">
+            <Link to={i.to} className="flex items-center gap-3 px-4 py-3.5 hover:bg-blush/40 lg:h-full lg:flex-col lg:items-start lg:gap-4 lg:rounded-card lg:bg-surface lg:p-5 lg:ring-1 lg:ring-nude/60 lg:transition-shadow lg:hover:bg-surface lg:hover:shadow-md">
+              <span className="grid size-10 place-items-center rounded-full bg-blush text-wine lg:size-11">
                 <i.icon className="size-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{i.label}</span>
-                <span className="block truncate text-sm text-muted">{i.hint}</span>
+                <span className="block font-semibold lg:text-[17px]">{i.label}</span>
+                <span className="block truncate text-sm text-muted lg:mt-1 lg:whitespace-normal">{i.hint}</span>
               </span>
-              <ChevronRight className="size-5 text-muted" />
+              <ChevronRight className="size-5 text-muted lg:hidden" />
             </Link>
           </li>
         ))}
       </ul>
-      <a href="/" target="_blank" rel="noopener" className="text-center text-sm font-semibold text-wine underline">
+      <a href="/" target="_blank" rel="noopener" className="text-center text-sm font-semibold text-wine underline lg:hidden">
         Ver mi página de reservas
       </a>
     </div>
   )
 }
 
-export function SubPage({ title, children, intro }: { title: string; children: ReactNode; intro?: ReactNode }) {
+export function SubPage({ title, children, intro, wide }: { title: string; children: ReactNode; intro?: ReactNode; wide?: boolean }) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className={cx('flex flex-col gap-5', !wide && 'lg:mx-auto lg:w-full lg:max-w-3xl')}>
       <Link to="/app/mas" className="flex items-center gap-1 text-sm font-semibold text-wine">
         <ArrowLeft className="size-4" /> Más
       </Link>

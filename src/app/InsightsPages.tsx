@@ -42,7 +42,7 @@ export function VisitsPage() {
   const igLink = `${location.origin}/?src=instagram`
   const d = q.data
   return (
-    <SubPage title="Visitas" intro="Cuántas personas entran a tu página, de dónde vienen y qué miran. Es anónimo: no se guarda quién es cada persona (las que reservan sí quedan en Clientas).">
+    <SubPage wide title="Visitas" intro="Cuántas personas entran a tu página, de dónde vienen y qué miran. Es anónimo: no se guarda quién es cada persona (las que reservan sí quedan en Clientas).">
       <Segmented
         label="Periodo"
         value={days}

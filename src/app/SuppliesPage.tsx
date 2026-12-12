@@ -69,9 +69,9 @@ export function SuppliesPage() {
   }
 
   return (
-    <SubPage title="Insumos" intro="Lo que tienes para trabajar y cuánto te queda. Te aviso cuando algo se esté acabando.">
+    <SubPage wide title="Insumos" intro="Lo que tienes para trabajar y cuánto te queda. Te aviso cuando algo se esté acabando.">
       <div className="flex gap-2">
-        <Button className="flex-1" icon={<PackagePlus className="size-4" />} onClick={() => setEditing('new')}>
+        <Button className="flex-1 lg:flex-none" icon={<PackagePlus className="size-4" />} onClick={() => setEditing('new')}>
           Nuevo insumo
         </Button>
         {low.length > 0 && (
@@ -90,17 +90,19 @@ export function SuppliesPage() {
       ) : (
         <>
           {low.length > 0 && (
-            <Segmented
-              label="Mostrar"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'all', label: `Todos (${data.length})` },
-                { value: 'low', label: `Por acabarse (${low.length})` },
-              ]}
-            />
+            <div className="lg:max-w-md">
+              <Segmented
+                label="Mostrar"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: 'all', label: `Todos (${data.length})` },
+                  { value: 'low', label: `Por acabarse (${low.length})` },
+                ]}
+              />
+            </div>
           )}
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
             {list.map(s => (
               <li key={s.id}>
                 <Card className={cx('flex items-center gap-3 !p-3', s.low && '!ring-danger/40')}>

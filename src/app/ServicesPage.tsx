@@ -17,7 +17,7 @@ export function ServicesPage() {
   const addCategory = useAction(() => api('admin/categories', { body: { name: newCategory } }), { success: 'Categoría creada', invalidate: [keys.bootstrap], onSuccess: () => setNewCategory('') })
 
   return (
-    <SubPage title="Servicios y precios" intro="Lo que no tiene precio se muestra como “Precio a consultar” en tu página.">
+    <SubPage wide title="Servicios y precios" intro="Lo que no tiene precio se muestra como “Precio a consultar” en tu página.">
       {isPending ? (
         <SkeletonList rows={6} />
       ) : isError ? (
@@ -32,9 +32,9 @@ export function ServicesPage() {
             return (
               <section key={c.id}>
                 <SectionTitle>{c.name}</SectionTitle>
-                <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
+                <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 lg:grid lg:grid-cols-2 lg:gap-px lg:bg-nude/50 lg:[&>li:last-child:nth-child(odd)]:col-span-2">
                   {list.map(s => (
-                    <li key={s.id} className="border-b border-nude/50 last:border-0">
+                    <li key={s.id} className="border-b border-nude/50 last:border-0 lg:border-0 lg:bg-surface">
                       <button type="button" onClick={() => setEditing(s)} className={cx('flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-blush/40', !s.active && 'opacity-50')}>
                         <span className="min-w-0">
                           <span className="block font-semibold">
