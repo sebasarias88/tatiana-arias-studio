@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, LogOut, Plus, Share, SquarePlus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { mapEmbedUrl } from '@shared/maps'
+import { mapEmbedUrl, mapQuery } from '@shared/maps'
 import { colombianHolidays } from '@shared/holidays'
 import { formatShortDate, dayToIso } from '@shared/format'
 import { messageLabels, defaultMessages } from '@shared/settings'
@@ -402,20 +402,23 @@ function BusinessForm({ s }: { s: Settings }) {
       <Field label="Ciudad" htmlFor="bz-city">
         <TextInput id="bz-city" value={b.city} onChange={e => set({ city: e.target.value })} />
       </Field>
-      <Field label="Dirección del estudio" htmlFor="bz-addr" hint="Con esto sale el mapa en tu página. Ej.: Calle 20 # 15-30, barrio La Castellana. Déjalo vacío para no mostrar mapa.">
+      <Field label="Dirección del estudio" htmlFor="bz-addr" hint="Se muestra escrita en tu página, junto al mapa. Ej.: Calle 20 # 15-30, barrio La Castellana.">
         <TextInput id="bz-addr" value={b.address ?? ''} onChange={e => set({ address: e.target.value || null })} placeholder="Calle 20 # 15-30, barrio…" />
       </Field>
-      <Field label="Cómo encontrar la puerta (opcional)" htmlFor="bz-dir" hint="Lo ven las clientas debajo del mapa.">
+      <Field
+        label="Punto exacto en el mapa"
+        htmlFor="bz-coords"
+        hint="En Google Maps deja el dedo presionado sobre tu casa: arriba salen dos números. Cópialos y pégalos aquí."
+      >
+        <TextInput id="bz-coords" inputMode="text" value={b.coords ?? ''} onChange={e => set({ coords: e.target.value || null })} placeholder="4.5440001, -75.6914083" autoComplete="off" />
+      </Field>
+      <Field label="Cómo encontrar la puerta (opcional)" htmlFor="bz-dir" hint="Lo ven las clientas debajo de la dirección.">
         <TextArea id="bz-dir" rows={2} value={b.directions ?? ''} onChange={e => set({ directions: e.target.value || null })} placeholder="Ej.: casa esquinera de rejas blancas, segundo piso, timbre 2" />
       </Field>
-      <Field
-        label="Link de Google Maps (opcional)"
-        htmlFor="bz-maps"
-        hint="Si el pin no queda exacto: en Google Maps busca tu casa, toca Compartir → Copiar enlace y pégalo aquí. Así el botón “Cómo llegar” lleva justo a tu puerta."
-      >
+      <Field label="Link de Google Maps (opcional)" htmlFor="bz-maps" hint="Si lo pegas, el botón “Google Maps” abre ese link (Compartir → Copiar enlace).">
         <TextInput id="bz-maps" type="url" inputMode="url" value={b.mapsUrl ?? ''} onChange={e => set({ mapsUrl: e.target.value.trim() || null })} placeholder="https://maps.app.goo.gl/…" />
       </Field>
-      {b.address?.trim() && <MapPreview query={`${b.address.trim()}, ${b.city}, Colombia`} />}
+      {mapQuery(b) && <MapPreview query={mapQuery(b)!} />}
       <Field label="Link de reseñas de Google (opcional)" htmlFor="bz-review">
         <TextInput id="bz-review" type="url" value={b.googleReviewUrl ?? ''} onChange={e => set({ googleReviewUrl: e.target.value || null })} />
       </Field>
@@ -439,7 +442,7 @@ function MapPreview({ query }: { query: string }) {
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-blush ring-1 ring-nude/60">
         <iframe title="Vista previa del mapa" src={mapEmbedUrl(debounced)} loading="lazy" className="absolute inset-0 size-full border-0" />
       </div>
-      <p className="mt-1.5 text-xs text-muted">Si el pin no cae en tu casa, escribe la dirección más completa o pega el link de Google Maps.</p>
+      <p className="mt-1.5 text-xs text-muted">Si el pin no cae en tu casa, corrige el punto exacto con las coordenadas.</p>
     </div>
   )
 }

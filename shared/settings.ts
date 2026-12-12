@@ -44,6 +44,7 @@ export const defaultSettings: Settings = {
     address: null,
     directions: null,
     mapsUrl: null,
+    coords: '4.5440001,-75.6914083',
     googleReviewUrl: null,
   },
   booking: { slotStepMin: 30, bufferMin: 15, minNoticeHours: 3, maxDaysAhead: 45, clientCancelHours: 24, maxPendingPerPhone: 2, remindUnconfirmedHours: 2, workOnHolidays: false },
