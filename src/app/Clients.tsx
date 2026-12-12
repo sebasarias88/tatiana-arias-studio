@@ -7,6 +7,7 @@ import { daysBetween, localDay, todayLocal } from '@shared/time'
 import type { ClientListItem } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useClients } from '@/lib/queries'
+import { DuplicatesCard } from './ClientCleanup'
 import { Button, cx, EmptyState, ErrorBox, Field, Sheet, SkeletonList, TextInput } from '@/components/ui'
 
 type Filter = 'all' | 'frequent' | 'new' | 'inactive' | 'birthday'
@@ -61,6 +62,8 @@ export function Clients() {
           </button>
         ))}
       </div>
+
+      {!q && <DuplicatesCard />}
 
       {isPending ? (
         <SkeletonList rows={6} />

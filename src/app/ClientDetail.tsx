@@ -15,6 +15,7 @@ import { photoUrl } from '@shared/media'
 import { Thumb } from '@/components/photos'
 import { AppointmentSheet } from './AppointmentSheet'
 import { useNewAppointment } from './AppShell'
+import { ClientOptions } from './ClientCleanup'
 
 const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const birthdayLabel = (b: string) => `${Number(b.slice(3))} de ${months[Number(b.slice(0, 2)) - 1].toLowerCase()}`
@@ -154,6 +155,8 @@ export function ClientDetail() {
           <p className="px-1 text-sm text-muted">Todavía no tiene citas pasadas.</p>
         )}
       </section>
+
+      <ClientOptions client={c} />
 
       <AppointmentSheet id={openId} onClose={() => setOpenId(null)} />
       {editing && <EditClientSheet c={c} onClose={() => setEditing(false)} />}

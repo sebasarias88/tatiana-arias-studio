@@ -6,6 +6,8 @@ import { createAppointment, loadCatalog, loadHours, loadScheduleContext, loadSet
 import type { Env } from './env'
 import { isSameOrigin, json } from './http'
 import { sendPush } from './push'
+import { joinWaitlist, markBooked, notifyFreedDay } from './waitlist'
+import { localDay } from '../shared/time'
 import { formatShortDate, formatTime } from '../shared/format'
 import { fail, loadAppointments, now, readBody, str, uid } from './lib'
 
@@ -96,8 +98,11 @@ export async function publicRoute(request: Request, env: Env, path: string, exec
     const ctx = await loadScheduleContext(env.DB)
     const { first, last } = bookingWindow(ctx.settings.booking.maxDaysAhead)
     const days = monthDays(month).filter(d => d >= first && d <= last)
-    const slots = await slotsForDays(env.DB, ctx, days, totalDuration(services))
-    return json({ month, first, last, days: Object.fromEntries(Object.entries(slots).map(([d, s]) => [d, s.length])) })
+    const duration = totalDuration(services)
+    const [slots, open] = await Promise.all([slotsForDays(env.DB, ctx, days, duration), slotsForDays(env.DB, ctx, days, duration, { ignoreAppointments: true })])
+    // "full": she works that day but it's booked up (waitlist is offered only for these).
+    const full = days.filter(d => !slots[d]?.length && (open[d]?.length ?? 0) > 0)
+    return json({ month, first, last, days: Object.fromEntries(Object.entries(slots).map(([d, s]) => [d, s.length])), full })
   }
 
   if (path === 'slots' && method === 'GET') {
@@ -110,6 +115,8 @@ export async function publicRoute(request: Request, env: Env, path: string, exec
     const slots = await slotsForDays(env.DB, ctx, [day!], totalDuration(services))
     return json({ day, slots: slots[day!] })
   }
+
+  if (path === 'waitlist' && method === 'POST') return joinWaitlist(request, env, exec)
 
   if (path === 'book' && method === 'POST') {
     const b = await readBody<{ serviceIds: string[]; startsAt: string; name: string; phone: string; birthday: string; note: string; turnstileToken: string; website: string }>(request)
@@ -157,6 +164,7 @@ export async function publicRoute(request: Request, env: Env, path: string, exec
       if (created) await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(client.id).run()
       throw e
     }
+    exec.waitUntil(markBooked(env.DB, phone!, localDay(a.startsAt)))
     exec.waitUntil(
       sendPush(
         env,
@@ -182,6 +190,7 @@ export async function publicRoute(request: Request, env: Env, path: string, exec
     exec.waitUntil(
       sendPush(env, { title: 'Una clienta canceló', body: `${full?.name ?? a.clientName} canceló su cita del ${formatShortDate(a.startsAt)}, ${formatTime(a.startsAt)}. El espacio quedó libre.`, tag: `cancel-${m[1]}` }, 'cancelled'),
     )
+    exec.waitUntil(notifyFreedDay(env, localDay(a.startsAt)))
     return json(await publicAppointment(env, m[1]))
   }
 

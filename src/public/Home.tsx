@@ -15,6 +15,7 @@ import { HoursCard, Hero, ServicesSection } from './sections'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { PaymentAccounts } from './PaymentAccounts'
 import { Turnstile } from './Turnstile'
+import { WaitlistSheet } from './WaitlistSheet'
 
 const useCatalog = () => useQuery({ queryKey: ['public-catalog'], queryFn: () => api<PublicCatalog>('public/catalog'), staleTime: 60_000 })
 
@@ -316,7 +317,10 @@ function ServicesStep({ catalog, ids, setIds }: { catalog: PublicCatalog; ids: s
 function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setDay: (d: string) => void }) {
   const today = todayLocal()
   const [month, setMonth] = useState((day ?? today).slice(0, 7))
-  const q = useQuery({ queryKey: ['public-month', month, ids.join(',')], queryFn: () => api<{ first: string; last: string; days: Record<string, number> }>(`public/month?month=${month}&services=${ids.join(',')}`) })
+  const [waitMode, setWaitMode] = useState(false)
+  const [waitDay, setWaitDay] = useState<string | null>(null)
+  const q = useQuery({ queryKey: ['public-month', month, ids.join(',')], queryFn: () => api<{ first: string; last: string; days: Record<string, number>; full: string[] }>(`public/month?month=${month}&services=${ids.join(',')}`) })
+  const full = new Set(q.data?.full ?? [])
   const days = monthDays(month)
   const lead = (weekday(days[0]) + 6) % 7
   const canPrev = month > today.slice(0, 7)
@@ -326,7 +330,7 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
 
   return (
     <>
-      <StepTitle title="Elige el día" hint="Solo se pueden tocar los días con espacio." />
+      <StepTitle title="Elige el día" hint={waitMode ? 'Toca el día lleno que quieres (los de borde punteado).' : 'Solo se pueden tocar los días con espacio.'} />
       <div className="rounded-card bg-surface p-4 ring-1 ring-nude/60">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" aria-label="Mes anterior" disabled={!canPrev} onClick={() => setMonth(addMonths(month, -1))} className="grid size-10 place-items-center rounded-full hover:bg-blush disabled:opacity-30">
@@ -348,18 +352,19 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
           ))}
           {days.map(d => {
             const free = q.data?.days[d] ?? 0
-            const disabled = q.isPending || !free
+            const waitable = waitMode && !free && full.has(d)
+            const disabled = q.isPending || (!free && !waitable)
             return (
               <button
                 key={d}
                 type="button"
                 disabled={disabled}
-                onClick={() => setDay(d)}
-                aria-label={`${formatLongDate(dayToIso(d))}${free ? '' : ', sin espacio'}`}
+                onClick={() => (waitable ? setWaitDay(d) : setDay(d))}
+                aria-label={`${formatLongDate(dayToIso(d))}${free ? '' : waitable ? ', lleno: anotarme en lista de espera' : ', sin espacio'}`}
                 className={cx(
                   'grid aspect-square place-items-center rounded-full text-[15px] font-semibold transition-colors',
                   q.isPending && 'motion-safe:animate-pulse',
-                  d === day ? 'bg-wine text-white' : free ? 'bg-blush text-wine hover:bg-nude' : 'text-muted/45',
+                  d === day ? 'bg-wine text-white' : free ? 'bg-blush text-wine hover:bg-nude' : waitable ? 'text-wine outline-[1.5px] -outline-offset-4 outline-wine/60 outline-dashed hover:bg-blush/60' : 'text-muted/45',
                 )}
               >
                 {Number(d.slice(8))}
@@ -369,7 +374,22 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
         </div>
       </div>
       {q.isError && <p className="mt-3 text-sm text-danger">{errorMessage(q.error)}</p>}
-      {q.data && !anyFree && <p className="mt-4 rounded-2xl bg-blush px-4 py-3 text-sm">Este mes ya no hay espacios para ese servicio. Mira el mes siguiente o escríbele a Tatiana.</p>}
+      {q.data && !anyFree && <p className="mt-4 rounded-2xl bg-blush px-4 py-3 text-sm">Este mes ya no hay espacios para ese servicio. Mira el mes siguiente o anótate en la lista de espera.</p>}
+      {q.data && full.size > 0 && (
+        <button
+          type="button"
+          onClick={() => setWaitMode(v => !v)}
+          aria-pressed={waitMode}
+          className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 text-left text-sm ring-1 ring-nude/60 hover:bg-blush/40"
+        >
+          <span>
+            <span className="block font-semibold">{waitMode ? 'Elige el día lleno en el calendario' : '¿El día que quieres está lleno?'}</span>
+            <span className="block text-muted">{waitMode ? 'Toca aquí para volver a ver solo los días con espacio.' : 'Anótate en la lista de espera y te avisamos si se libera.'}</span>
+          </span>
+          <ChevronRight className={cx('size-5 shrink-0 text-wine transition-transform', waitMode && 'rotate-90')} />
+        </button>
+      )}
+      {waitDay && <WaitlistSheet day={waitDay} serviceIds={ids} onClose={() => (setWaitDay(null), setWaitMode(false))} />}
     </>
   )
 }
