@@ -50,6 +50,7 @@ async function publicAppointment(env: Env, tokenValue: string): Promise<PublicAp
     clientName: a.clientName.split(' ')[0],
     services: a.services,
     expectedTotal: a.expectedTotal,
+    complimentary: a.complimentary,
     depositRequired: a.depositRequired,
     depositAmount: a.depositAmount,
     depositStatus: a.depositStatus,

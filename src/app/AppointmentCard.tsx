@@ -26,7 +26,7 @@ export function AppointmentCard({ a, onOpen, compact }: { a: AppointmentSummary;
         </span>
         <span className="truncate text-sm text-muted">
           {a.services.map(s => s.name).join(' + ')}
-          {!compact && a.expectedTotal != null && ` · ${formatMoney(a.expectedTotal)}`}
+          {!compact && (a.complimentary ? ' · 🎁 Obsequio' : a.expectedTotal != null && ` · ${formatMoney(a.expectedTotal)}`)}
         </span>
       </span>
     </button>

@@ -117,6 +117,7 @@ export async function loadAppointments(db: D1Database, where: string, binds: unk
     clientNote: (r.client_note as string) ?? null,
     internalNote: (r.internal_note as string) ?? null,
     referencePhotos: (r.reference_photos as number) ?? 0,
+    complimentary: !!r.complimentary,
     publicToken: r.public_token as string,
     paid: (r.paid as number) ?? 0,
     services: lines.results

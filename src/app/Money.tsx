@@ -116,6 +116,14 @@ export function Money() {
               <p className="text-xs text-muted">no vinieron</p>
             </Card>
           </div>
+          {data.gifts.count > 0 && (
+            <p className="flex items-center justify-between gap-3 rounded-2xl bg-sand/25 px-4 py-3 text-sm">
+              <span>
+                🎁 <strong>{data.gifts.count === 1 ? '1 cita de obsequio' : `${data.gifts.count} citas de obsequio`}</strong> en este período
+              </span>
+              <span className="shrink-0 text-muted">regalaste {formatMoney(data.gifts.value)}</span>
+            </p>
+          )}
 
           {Object.keys(data.byMethod).length > 0 && (
             <section>
@@ -176,7 +184,11 @@ export function Money() {
                           </span>
                         </span>
                         <span className={cx('font-semibold tabular-nums', row.p.amount < 0 ? 'text-danger' : 'text-sage')}>{formatMoney(row.p.amount + row.p.tip)}</span>
-                        <IconButton label="Borrar pago" disabled={removePayment.isPending} onClick={() => confirm('¿Borrar este pago? Úsalo solo si lo registraste por error.') && removePayment.mutate(row.p.id)}>
+                        <IconButton
+                          label="Borrar pago"
+                          disabled={removePayment.isPending}
+                          onClick={() => confirm('¿Borrar este pago? Úsalo solo si lo registraste por error.') && removePayment.mutate(row.p.id)}
+                        >
                           {removePayment.isPending && removePayment.variables === row.p.id ? <Spinner /> : <Trash2 className="size-4 text-muted" />}
                         </IconButton>
                       </li>
@@ -254,7 +266,13 @@ function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => void })
           <MoneyInput id="ex-amount" value={amount} onChange={setAmount} autoFocus />
         </Field>
         <Field label="Categoría" htmlFor="ex-cat">
-          <Picker id="ex-cat" label="Categoría del gasto" value={category} onChange={setCategory} options={(Object.keys(expenseLabels) as ExpenseCategory[]).map(k => ({ value: k, label: expenseLabels[k] }))} />
+          <Picker
+            id="ex-cat"
+            label="Categoría del gasto"
+            value={category}
+            onChange={setCategory}
+            options={(Object.keys(expenseLabels) as ExpenseCategory[]).map(k => ({ value: k, label: expenseLabels[k] }))}
+          />
         </Field>
         <Field label="Descripción (opcional)" htmlFor="ex-desc">
           <TextInput id="ex-desc" value={description} onChange={e => setDescription(e.target.value)} placeholder="Ej.: esmaltes, base rubber" />

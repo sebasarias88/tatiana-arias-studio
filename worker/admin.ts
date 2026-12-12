@@ -248,7 +248,7 @@ route('GET', 'appointments/upcoming', async ({ env }) =>
 route('GET', 'appointments/([\\w-]+)', async ({ env, params }) => json(await getAppointment(env.DB, params[0])))
 
 route('POST', 'appointments', async ({ request, env }) => {
-  const b = await readBody<{ clientId: string; serviceIds: string[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean }>(request)
+  const b = await readBody<{ clientId: string; serviceIds: string[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean; complimentary: boolean }>(request)
   const client = await env.DB.prepare('SELECT id, deposit_rule FROM clients WHERE id = ?').bind(String(b.clientId)).first<{ id: string; deposit_rule: string }>()
   if (!client) fail(400, 'Elige o crea la clienta')
   const ctx = await loadScheduleContext(env.DB)
@@ -262,16 +262,21 @@ route('POST', 'appointments', async ({ request, env }) => {
     status: b.confirmed === false ? 'pending' : 'confirmed',
     clientNote: null,
     internalNote: str(b.note, 1000),
-    deposit: b.deposit ? { required: !!b.deposit.required, amount: b.deposit.required ? int(b.deposit.amount) : null } : undefined,
+    // A gift never asks for a deposit.
+    deposit: b.complimentary ? { required: false, amount: null } : b.deposit ? { required: !!b.deposit.required, amount: b.deposit.required ? int(b.deposit.amount) : null } : undefined,
     allowOverlap: !!b.force,
     ignoreHours: !!b.force,
   })
+  if (b.complimentary) {
+    await env.DB.prepare('UPDATE appointments SET complimentary = 1 WHERE id = ?').bind(appointment.id).run()
+    return json(await getAppointment(env.DB, appointment.id))
+  }
   return json(appointment)
 })
 
 route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
   const current = await getAppointment(env.DB, params[0])
-  const b = await readBody<{ startsAt: string; serviceIds: string[]; internalNote: string | null; depositAmount: number | null; depositRequired: boolean; force: boolean }>(request)
+  const b = await readBody<{ startsAt: string; serviceIds: string[]; internalNote: string | null; depositAmount: number | null; depositRequired: boolean; force: boolean; complimentary: boolean }>(request)
   const stmts: D1PreparedStatement[] = []
   const ts = now()
   if (b.startsAt !== undefined || b.serviceIds !== undefined) {
@@ -304,6 +309,13 @@ route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
     const amount = required ? (int(b.depositAmount) ?? current.depositAmount) : null
     const status = required ? (current.depositStatus === 'none' ? 'pending' : current.depositStatus) : 'none'
     stmts.push(env.DB.prepare('UPDATE appointments SET deposit_required = ?, deposit_amount = ?, deposit_status = ?, updated_at = ? WHERE id = ?').bind(required ? 1 : 0, amount, status, ts, current.id))
+  }
+  if (b.complimentary !== undefined) {
+    if (current.status === 'completed') fail(400, 'Esta cita ya se cerró; no se puede cambiar')
+    const gift = !!b.complimentary
+    stmts.push(env.DB.prepare('UPDATE appointments SET complimentary = ?, updated_at = ? WHERE id = ?').bind(gift ? 1 : 0, ts, current.id))
+    // A pending deposit request makes no sense for a gift (a received one stays, it's real money).
+    if (gift && current.depositStatus === 'pending') stmts.push(env.DB.prepare("UPDATE appointments SET deposit_required = 0, deposit_amount = NULL, deposit_status = 'none' WHERE id = ?").bind(current.id))
   }
   if (stmts.length) await env.DB.batch(stmts)
   return json(await getAppointment(env.DB, current.id))
@@ -389,6 +401,12 @@ route('POST', 'appointments/([\\w-]+)/checkout', async ({ request, env, params }
   if (['cancelled', 'no_show'].includes(current.status)) fail(400, 'Esta cita está cancelada')
   if (current.status === 'completed') fail(400, 'Esta cita ya se cobró')
   const b = await readBody<{ parts: { amount: number; method: PaymentMethod }[]; tip: number; note: string }>(request)
+  if (current.complimentary) {
+    // Gift: the appointment is closed without any payment.
+    const ts = now()
+    await env.DB.prepare("UPDATE appointments SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?").bind(ts, ts, current.id).run()
+    return json(await getAppointment(env.DB, current.id))
+  }
   const parts = Array.isArray(b.parts) ? b.parts : []
   if (!parts.length || parts.length > 3) fail(400, 'Escribe cuánto te pagaron')
   for (const p of parts) if (!Number.isInteger(p.amount) || p.amount < 0 || !METHODS.includes(p.method)) fail(400, 'Revisa los valores del cobro')
@@ -683,11 +701,11 @@ route('GET', 'money', async ({ env, url }) => {
   const span = daysBetween(from, to) + 1
   const pa = toIso(addDays(from, -span), 0)
 
-  const [payments, expenses, services, top, counts, prevPay, prevExp] = await Promise.all([
+  const [payments, expenses, services, top, counts, prevPay, prevExp, gifts] = await Promise.all([
     env.DB.prepare('SELECT p.*, c.name AS client_name FROM payments p LEFT JOIN clients c ON c.id = p.client_id WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at DESC').bind(a, b).all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM expenses WHERE spent_at >= ? AND spent_at < ? ORDER BY spent_at DESC').bind(a, b).all<Record<string, unknown>>(),
     env.DB.prepare(
-      "SELECT aps.name, COUNT(*) AS count, COALESCE(SUM(aps.price), 0) AS total FROM appointment_services aps JOIN appointments ap ON ap.id = aps.appointment_id WHERE ap.status = 'completed' AND ap.starts_at >= ? AND ap.starts_at < ? GROUP BY aps.name ORDER BY count DESC LIMIT 8",
+      "SELECT aps.name, COUNT(*) AS count, COALESCE(SUM(CASE WHEN ap.complimentary = 1 THEN 0 ELSE aps.price END), 0) AS total FROM appointment_services aps JOIN appointments ap ON ap.id = aps.appointment_id WHERE ap.status = 'completed' AND ap.starts_at >= ? AND ap.starts_at < ? GROUP BY aps.name ORDER BY count DESC LIMIT 8",
     )
       .bind(a, b)
       .all<{ name: string; count: number; total: number }>(),
@@ -697,6 +715,9 @@ route('GET', 'money', async ({ env, url }) => {
     env.DB.prepare("SELECT SUM(status = 'completed') AS completed, SUM(status = 'no_show') AS no_shows FROM appointments WHERE starts_at >= ? AND starts_at < ?").bind(a, b).first<{ completed: number; no_shows: number }>(),
     env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE paid_at >= ? AND paid_at < ?').bind(pa, a).first<{ total: number }>(),
     env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE spent_at >= ? AND spent_at < ?').bind(pa, a).first<{ total: number }>(),
+    env.DB.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(expected_total), 0) AS value FROM appointments WHERE complimentary = 1 AND status = 'completed' AND starts_at >= ? AND starts_at < ?")
+      .bind(a, b)
+      .first<{ count: number; value: number }>(),
   ])
 
   const income = payments.results.reduce((s, p) => s + (p.amount as number), 0)
@@ -717,6 +738,7 @@ route('GET', 'money', async ({ env, url }) => {
     topClients: top.results,
     completed: counts?.completed ?? 0,
     noShows: counts?.no_shows ?? 0,
+    gifts: { count: gifts?.count ?? 0, value: gifts?.value ?? 0 },
     payments: payments.results.map(p => ({
       id: p.id as string,
       appointmentId: (p.appointment_id as string) ?? null,
