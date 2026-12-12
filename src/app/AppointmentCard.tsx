@@ -1,3 +1,4 @@
+import { Image as ImageIcon } from 'lucide-react'
 import { formatMoney, formatTime } from '@shared/format'
 import type { AppointmentSummary } from '@shared/types'
 import { cx } from '@/components/ui'
@@ -14,7 +15,15 @@ export function AppointmentCard({ a, onOpen, compact }: { a: AppointmentSummary;
           <span className={cx('text-[15px] font-semibold tabular-nums', crossed && 'line-through opacity-60')}>{formatTime(a.startsAt)}</span>
           {!compact && <StatusBadge status={a.status} />}
         </span>
-        <span className={cx('truncate font-semibold', crossed && 'line-through opacity-60')}>{a.clientName}</span>
+        <span className="flex items-center gap-1.5">
+          <span className={cx('truncate font-semibold', crossed && 'line-through opacity-60')}>{a.clientName}</span>
+          {a.referencePhotos > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-wine" title="Tiene fotos del diseño">
+              <ImageIcon className="size-3.5" aria-label="Tiene fotos del diseño" />
+              {a.referencePhotos > 1 && a.referencePhotos}
+            </span>
+          )}
+        </span>
         <span className="truncate text-sm text-muted">
           {a.services.map(s => s.name).join(' + ')}
           {!compact && a.expectedTotal != null && ` · ${formatMoney(a.expectedTotal)}`}

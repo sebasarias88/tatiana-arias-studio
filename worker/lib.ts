@@ -87,7 +87,8 @@ export async function loadAppointments(db: D1Database, where: string, binds: unk
   const { results } = await db
     .prepare(
       `SELECT a.*, c.name AS client_name, c.phone AS client_phone,
-        (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.appointment_id = a.id) AS paid
+        (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.appointment_id = a.id) AS paid,
+        (SELECT COUNT(*) FROM appointment_photos ph WHERE ph.appointment_id = a.id AND ph.kind = 'reference') AS reference_photos
        FROM appointments a JOIN clients c ON c.id = a.client_id
        WHERE ${where} ORDER BY ${order} LIMIT 500`,
     )
@@ -115,6 +116,7 @@ export async function loadAppointments(db: D1Database, where: string, binds: unk
     depositStatus: r.deposit_status as DepositStatus,
     clientNote: (r.client_note as string) ?? null,
     internalNote: (r.internal_note as string) ?? null,
+    referencePhotos: (r.reference_photos as number) ?? 0,
     publicToken: r.public_token as string,
     paid: (r.paid as number) ?? 0,
     services: lines.results
