@@ -1,0 +1,16 @@
+{
+  "name": "Tatiana Arias Estudio",
+  "short_name": "Tatiana Arias",
+  "description": "Agenda y reservas de Tatiana Arias, manicurista en Armenia, Quindío.",
+  "lang": "es-CO",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF7F3",
+  "theme_color": "#FBF7F3",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

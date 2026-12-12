@@ -1,0 +1,645 @@
+import { normalizePhone, searchKey } from '../shared/phone'
+import { defaultSettings, settingKeys } from '../shared/settings'
+import { addDays, daysBetween, isValidDay, localDay, toIso, todayLocal } from '../shared/time'
+import type { AppointmentStatus, Bootstrap, ClientDetail, ClientListItem, ExpenseCategory, MoneySummary, Owner, PaymentMethod, Settings, TodayData } from '../shared/types'
+import { createAppointment, loadCatalog, loadHolidayOverrides, loadHours, loadScheduleContext, loadSettings, resolveServices, saveSetting, slotsForDays, totalDuration, totalPrice } from './data'
+import type { Env } from './env'
+import { json } from './http'
+import { fail, int, loadAppointments, now, readBody, str, toClient, toTimeOff, uid } from './lib'
+
+type Handler = (ctx: { request: Request; env: Env; owner: Owner; params: string[]; url: URL }) => Promise<Response>
+const routes: [string, RegExp, Handler][] = []
+const route = (method: string, pattern: string, handler: Handler) => routes.push([method, new RegExp(`^${pattern}$`), handler])
+
+const METHODS: PaymentMethod[] = ['cash', 'nequi', 'daviplata', 'transfer', 'card', 'other']
+const EXPENSE_CATEGORIES: ExpenseCategory[] = ['supplies', 'rent', 'utilities', 'transport', 'training', 'equipment', 'other']
+const dayParam = (url: URL, key: string) => {
+  const v = url.searchParams.get(key)
+  if (!isValidDay(v)) fail(400, 'Fecha no válida')
+  return v as string
+}
+
+// ---------------------------------------------------------------- bootstrap & settings
+
+route('GET', 'bootstrap', async ({ env, owner }) => {
+  const [settings, catalog, hours, holidayOverrides] = await Promise.all([loadSettings(env.DB), loadCatalog(env.DB), loadHours(env.DB), loadHolidayOverrides(env.DB)])
+  const data: Bootstrap = { owner, settings, ...catalog, hours, holidayOverrides }
+  return json(data)
+})
+
+route('PUT', 'settings/(\\w+)', async ({ request, env, params }) => {
+  const key = params[0] as keyof Settings
+  if (!settingKeys.includes(key)) fail(404, 'Ajuste desconocido')
+  const body = await readBody<Record<string, unknown>>(request)
+  // Keep only known fields with the same type as the defaults.
+  const base = defaultSettings[key] as unknown as Record<string, unknown>
+  const current = (await loadSettings(env.DB))[key] as unknown as Record<string, unknown>
+  const next: Record<string, unknown> = { ...current }
+  for (const [k, v] of Object.entries(body)) {
+    if (!(k in base)) continue
+    const expected = base[k]
+    if (expected === null || v === null || typeof v === typeof expected || (Array.isArray(expected) && Array.isArray(v))) next[k] = v
+  }
+  if (key === 'business') {
+    const phone = normalizePhone(String(next.whatsapp ?? ''))
+    if (!phone) fail(400, 'El WhatsApp del negocio no es válido')
+    next.whatsapp = phone
+  }
+  if (key === 'booking') {
+    for (const k of ['slotStepMin', 'bufferMin', 'minNoticeHours', 'maxDaysAhead', 'clientCancelHours', 'maxPendingPerPhone', 'remindUnconfirmedHours'])
+      if (typeof next[k] !== 'number' || (next[k] as number) < 0 || (next[k] as number) > 1000) fail(400, 'Revisa los números de las reglas de reserva')
+    if ((next.slotStepMin as number) < 5) fail(400, 'El intervalo mínimo es de 5 minutos')
+  }
+  await saveSetting(env.DB, key, next as never)
+  return json(next)
+})
+
+// ---------------------------------------------------------------- catalog
+
+const serviceFields = (b: Record<string, unknown>) => {
+  const out: Record<string, unknown> = {}
+  if ('name' in b) out.name = str(b.name, 80) ?? fail(400, 'El servicio necesita un nombre')
+  if ('description' in b) out.description = str(b.description, 400)
+  if ('price' in b) out.price = b.price === null ? null : (int(b.price) ?? fail(400, 'Precio no válido'))
+  if ('durationMin' in b) {
+    const d = int(b.durationMin)
+    if (!d || d < 5 || d > 600) fail(400, 'La duración debe estar entre 5 y 600 minutos')
+    out.duration_min = d
+  }
+  if ('durationConfirmed' in b) out.duration_confirmed = b.durationConfirmed ? 1 : 0
+  if ('retouchDays' in b) out.retouch_days = b.retouchDays === null ? null : int(b.retouchDays)
+  if ('bookableOnline' in b) out.bookable_online = b.bookableOnline ? 1 : 0
+  if ('active' in b) out.active = b.active ? 1 : 0
+  if ('sort' in b) out.sort = int(b.sort) ?? 0
+  if ('categoryId' in b) out.category_id = str(b.categoryId, 60) ?? fail(400, 'Categoría no válida')
+  if ('kind' in b) out.kind = b.kind === 'addon' ? 'addon' : 'service'
+  if ('depositRule' in b) out.deposit_rule = ['inherit', 'always', 'never'].includes(b.depositRule as string) ? b.depositRule : 'inherit'
+  if (typeof out.price === 'number' && (out.price as number) < 0) fail(400, 'Precio no válido')
+  return out
+}
+
+route('POST', 'services', async ({ request, env }) => {
+  const b = await readBody<Record<string, unknown>>(request)
+  const f = serviceFields({ durationMin: 60, kind: 'service', price: null, ...b })
+  if (!f.name || !f.category_id) fail(400, 'Faltan el nombre o la categoría')
+  const id = uid()
+  const cols = { id, ...f, created_at: now(), updated_at: now() }
+  const keys = Object.keys(cols)
+  await env.DB.prepare(`INSERT INTO services (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`)
+    .bind(...Object.values(cols))
+    .run()
+  return json({ id })
+})
+
+route('PATCH', 'services/([\\w-]+)', async ({ request, env, params }) => {
+  const f = serviceFields(await readBody<Record<string, unknown>>(request))
+  if (!Object.keys(f).length) return json({ ok: true })
+  f.updated_at = now()
+  await env.DB.prepare(`UPDATE services SET ${Object.keys(f).map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
+    .bind(...Object.values(f), params[0])
+    .run()
+  return json({ ok: true })
+})
+
+route('POST', 'categories', async ({ request, env }) => {
+  const b = await readBody<{ name: string; sort: number }>(request)
+  const name = str(b.name, 60) ?? fail(400, 'La categoría necesita un nombre')
+  const id = uid()
+  await env.DB.prepare('INSERT INTO service_categories (id, name, sort) VALUES (?, ?, ?)').bind(id, name, int(b.sort) ?? 99).run()
+  return json({ id })
+})
+
+route('PATCH', 'categories/([\\w-]+)', async ({ request, env, params }) => {
+  const b = await readBody<{ name: string; sort: number; active: boolean }>(request)
+  const row = await env.DB.prepare('SELECT * FROM service_categories WHERE id = ?').bind(params[0]).first<{ name: string; sort: number; active: number }>()
+  if (!row) fail(404, 'Categoría no encontrada')
+  await env.DB.prepare('UPDATE service_categories SET name = ?, sort = ?, active = ? WHERE id = ?')
+    .bind(str(b.name, 60) ?? row!.name, int(b.sort) ?? row!.sort, b.active === undefined ? row!.active : b.active ? 1 : 0, params[0])
+    .run()
+  return json({ ok: true })
+})
+
+// ---------------------------------------------------------------- schedule
+
+route('PUT', 'hours', async ({ request, env }) => {
+  const b = await readBody<{ ranges: { weekday: number; startMin: number; endMin: number }[] }>(request)
+  const ranges = Array.isArray(b.ranges) ? b.ranges : fail(400, 'Horario no válido')
+  for (const r of ranges) {
+    if (![r.weekday, r.startMin, r.endMin].every(n => Number.isInteger(n)) || r.weekday < 0 || r.weekday > 6 || r.startMin < 0 || r.endMin > 1440 || r.endMin <= r.startMin)
+      fail(400, 'Revisa las horas: la hora de salida debe ser después de la de entrada')
+  }
+  for (let d = 0; d < 7; d++) {
+    const day = ranges.filter(r => r.weekday === d).sort((a, b) => a.startMin - b.startMin)
+    for (let i = 1; i < day.length; i++) if (day[i].startMin < day[i - 1].endMin) fail(400, 'Hay rangos de horario que se cruzan el mismo día')
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM working_hours'),
+    ...ranges.map(r => env.DB.prepare('INSERT INTO working_hours (id, weekday, start_min, end_min) VALUES (?, ?, ?, ?)').bind(uid(), r.weekday, r.startMin, r.endMin)),
+  ])
+  return json(await loadHours(env.DB))
+})
+
+route('PUT', 'holidays/(\\d{4}-\\d{2}-\\d{2})', async ({ request, env, params }) => {
+  const b = await readBody<{ works: boolean | null }>(request)
+  if (b.works === null || b.works === undefined) await env.DB.prepare('DELETE FROM holiday_overrides WHERE day = ?').bind(params[0]).run()
+  else await env.DB.prepare('INSERT INTO holiday_overrides (day, works) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET works = excluded.works').bind(params[0], b.works ? 1 : 0).run()
+  return json({ ok: true })
+})
+
+route('POST', 'time-off', async ({ request, env }) => {
+  const b = await readBody<{ startsAt: string; endsAt: string; kind: string; note: string }>(request)
+  const s = new Date(String(b.startsAt))
+  const e = new Date(String(b.endsAt))
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e <= s) fail(400, 'Revisa las fechas del bloqueo')
+  if (e.getTime() - s.getTime() > 120 * 864e5) fail(400, 'Un bloqueo puede durar máximo 120 días')
+  const kind = ['block', 'lunch', 'day_off', 'vacation', 'personal'].includes(b.kind as string) ? b.kind : 'block'
+  const id = uid()
+  await env.DB.prepare('INSERT INTO time_off (id, starts_at, ends_at, kind, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, s.toISOString(), e.toISOString(), kind, str(b.note, 200), now())
+    .run()
+  return json({ id })
+})
+
+route('DELETE', 'time-off/([\\w-]+)', async ({ env, params }) => {
+  await env.DB.prepare('DELETE FROM time_off WHERE id = ?').bind(params[0]).run()
+  return json({ ok: true })
+})
+
+// ---------------------------------------------------------------- calendar
+
+route('GET', 'calendar', async ({ env, url }) => {
+  const from = dayParam(url, 'from')
+  const to = dayParam(url, 'to')
+  if (daysBetween(from, to) > 45 || daysBetween(from, to) < 0) fail(400, 'Rango de fechas no válido')
+  const fromIso = toIso(from, 0)
+  const toIsoStr = toIso(addDays(to, 1), 0)
+  const [appointments, off] = await Promise.all([
+    loadAppointments(env.DB, 'a.starts_at < ? AND a.ends_at > ?', [toIsoStr, fromIso]),
+    env.DB.prepare('SELECT * FROM time_off WHERE starts_at < ? AND ends_at > ? ORDER BY starts_at').bind(toIsoStr, fromIso).all<Record<string, unknown>>(),
+  ])
+  return json({ appointments, timeOff: off.results.map(toTimeOff) })
+})
+
+route('GET', 'slots', async ({ env, url }) => {
+  const day = dayParam(url, 'day')
+  const services = await resolveServices(env.DB, (url.searchParams.get('services') ?? '').split(',').filter(Boolean))
+  const ctx = await loadScheduleContext(env.DB)
+  const duration = totalDuration(services)
+  const slots = await slotsForDays(env.DB, ctx, [day], duration, { ignoreNotice: true, excludeAppointmentId: url.searchParams.get('exclude') ?? undefined })
+  return json({ day, durationMin: duration, slots: slots[day] })
+})
+
+// ---------------------------------------------------------------- appointments
+
+const getAppointment = async (db: D1Database, id: string) => {
+  const [a] = await loadAppointments(db, 'a.id = ?', [id])
+  return a ?? fail(404, 'Cita no encontrada')
+}
+
+route('GET', 'appointments/([\\w-]+)', async ({ env, params }) => json(await getAppointment(env.DB, params[0])))
+
+route('POST', 'appointments', async ({ request, env }) => {
+  const b = await readBody<{ clientId: string; serviceIds: string[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean }>(request)
+  const client = await env.DB.prepare('SELECT id, deposit_rule FROM clients WHERE id = ?').bind(String(b.clientId)).first<{ id: string; deposit_rule: string }>()
+  if (!client) fail(400, 'Elige o crea la clienta')
+  const ctx = await loadScheduleContext(env.DB)
+  const services = await resolveServices(env.DB, b.serviceIds)
+  const appointment = await createAppointment(env.DB, ctx, {
+    clientId: client!.id,
+    clientRule: client!.deposit_rule as 'inherit',
+    services,
+    startsAt: String(b.startsAt),
+    source: 'admin',
+    status: b.confirmed === false ? 'pending' : 'confirmed',
+    clientNote: null,
+    internalNote: str(b.note, 1000),
+    deposit: b.deposit ? { required: !!b.deposit.required, amount: b.deposit.required ? int(b.deposit.amount) : null } : undefined,
+    allowOverlap: !!b.force,
+    ignoreHours: !!b.force,
+  })
+  return json(appointment)
+})
+
+route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
+  const current = await getAppointment(env.DB, params[0])
+  const b = await readBody<{ startsAt: string; serviceIds: string[]; internalNote: string | null; depositAmount: number | null; depositRequired: boolean; force: boolean }>(request)
+  const stmts: D1PreparedStatement[] = []
+  const ts = now()
+  if (b.startsAt !== undefined || b.serviceIds !== undefined) {
+    if (['completed', 'cancelled', 'no_show'].includes(current.status)) fail(400, 'Esta cita ya terminó; crea una nueva')
+    const services = b.serviceIds ? await resolveServices(env.DB, b.serviceIds) : null
+    const duration = services ? totalDuration(services) : current.services.reduce((s, x) => s + x.durationMin, 0)
+    const start = new Date(b.startsAt ?? current.startsAt)
+    if (Number.isNaN(start.getTime())) fail(400, 'Hora no válida')
+    const ctx = await loadScheduleContext(env.DB)
+    const day = localDay(start)
+    if (!b.force) {
+      const slots = (await slotsForDays(env.DB, ctx, [day], duration, { ignoreNotice: true, excludeAppointmentId: current.id }))[day]
+      if (!slots.includes(start.toISOString())) fail(409, 'Ese horario se cruza con otra cita, un bloqueo o está fuera de tu horario.')
+    }
+    const end = new Date(start.getTime() + (duration + ctx.settings.booking.bufferMin) * 60_000)
+    stmts.push(env.DB.prepare('UPDATE appointments SET starts_at = ?, ends_at = ?, updated_at = ? WHERE id = ?').bind(start.toISOString(), end.toISOString(), ts, current.id))
+    if (services) {
+      stmts.push(env.DB.prepare('DELETE FROM appointment_services WHERE appointment_id = ?').bind(current.id))
+      services.forEach((s, i) =>
+        stmts.push(
+          env.DB.prepare('INSERT INTO appointment_services (appointment_id, service_id, name, kind, price, duration_min, sort) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(current.id, s.id, s.name, s.kind, s.price, s.durationMin, i),
+        ),
+      )
+      stmts.push(env.DB.prepare('UPDATE appointments SET expected_total = ? WHERE id = ?').bind(totalPrice(services), current.id))
+    }
+  }
+  if (b.internalNote !== undefined) stmts.push(env.DB.prepare('UPDATE appointments SET internal_note = ?, updated_at = ? WHERE id = ?').bind(str(b.internalNote, 1000), ts, current.id))
+  if (b.depositRequired !== undefined) {
+    const required = !!b.depositRequired
+    const amount = required ? (int(b.depositAmount) ?? current.depositAmount) : null
+    const status = required ? (current.depositStatus === 'none' ? 'pending' : current.depositStatus) : 'none'
+    stmts.push(env.DB.prepare('UPDATE appointments SET deposit_required = ?, deposit_amount = ?, deposit_status = ?, updated_at = ? WHERE id = ?').bind(required ? 1 : 0, amount, status, ts, current.id))
+  }
+  if (stmts.length) await env.DB.batch(stmts)
+  return json(await getAppointment(env.DB, current.id))
+})
+
+const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['arrived', 'no_show', 'cancelled', 'pending'],
+  arrived: ['completed', 'confirmed', 'cancelled'],
+  completed: ['arrived'],
+  no_show: ['confirmed'],
+  cancelled: ['confirmed'],
+}
+
+route('POST', 'appointments/([\\w-]+)/status', async ({ request, env, params }) => {
+  const current = await getAppointment(env.DB, params[0])
+  const b = await readBody<{ status: AppointmentStatus; reason: string }>(request)
+  const next = b.status as AppointmentStatus
+  if (!TRANSITIONS[current.status]?.includes(next)) fail(400, 'Ese cambio de estado no es posible')
+  if (current.status === 'cancelled' && next === 'confirmed') {
+    // Reactivating needs the slot to still be free.
+    const ctx = await loadScheduleContext(env.DB)
+    const day = localDay(current.startsAt)
+    const duration = current.services.reduce((s, x) => s + x.durationMin, 0)
+    const slots = (await slotsForDays(env.DB, ctx, [day], duration, { ignoreNotice: true, excludeAppointmentId: current.id }))[day]
+    if (!slots.includes(current.startsAt)) fail(409, 'Ese horario ya está ocupado. Reprograma la cita.')
+  }
+  const ts = now()
+  await env.DB.prepare(
+    `UPDATE appointments SET status = ?, updated_at = ?,
+      confirmed_at = CASE WHEN ? = 'confirmed' AND confirmed_at IS NULL THEN ? ELSE confirmed_at END,
+      completed_at = CASE WHEN ? = 'completed' THEN ? ELSE completed_at END,
+      cancel_reason = CASE WHEN ? = 'cancelled' THEN ? ELSE cancel_reason END,
+      cancelled_by = CASE WHEN ? = 'cancelled' THEN 'owner' ELSE cancelled_by END,
+      deposit_status = CASE WHEN ? = 'no_show' AND deposit_status = 'received' THEN 'forfeited' ELSE deposit_status END
+     WHERE id = ?`,
+  )
+    .bind(next, ts, next, ts, next, ts, next, str(b.reason, 300), next, next, current.id)
+    .run()
+  return json(await getAppointment(env.DB, current.id))
+})
+
+route('POST', 'appointments/([\\w-]+)/deposit', async ({ request, env, params }) => {
+  const current = await getAppointment(env.DB, params[0])
+  const b = await readBody<{ status: 'received' | 'pending' | 'refunded'; method: PaymentMethod; amount: number }>(request)
+  if (!current.depositRequired) fail(400, 'Esta cita no tiene abono')
+  const stmts: D1PreparedStatement[] = []
+  const ts = now()
+  if (b.status === 'received') {
+    if (current.depositStatus === 'received') fail(400, 'El abono ya estaba registrado')
+    const amount = int(b.amount) ?? current.depositAmount
+    if (!amount || amount <= 0) fail(400, 'Escribe el valor del abono')
+    const method = METHODS.includes(b.method as PaymentMethod) ? b.method : 'nequi'
+    stmts.push(
+      env.DB.prepare("INSERT INTO payments (id, appointment_id, client_id, kind, amount, tip, method, paid_at, created_at) VALUES (?, ?, ?, 'deposit', ?, 0, ?, ?, ?)").bind(uid(), current.id, current.clientId, amount, method, ts, ts),
+    )
+    stmts.push(
+      env.DB.prepare(
+        "UPDATE appointments SET deposit_status = 'received', deposit_amount = ?, status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END, confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? WHERE id = ?",
+      ).bind(amount, ts, ts, current.id),
+    )
+  } else if (b.status === 'refunded') {
+    if (current.depositStatus !== 'received' && current.depositStatus !== 'forfeited') fail(400, 'No hay abono recibido para devolver')
+    stmts.push(
+      env.DB.prepare("INSERT INTO payments (id, appointment_id, client_id, kind, amount, tip, method, paid_at, created_at) VALUES (?, ?, ?, 'refund', ?, 0, ?, ?, ?)").bind(
+        uid(),
+        current.id,
+        current.clientId,
+        -(current.depositAmount ?? 0),
+        METHODS.includes(b.method as PaymentMethod) ? b.method : 'nequi',
+        ts,
+        ts,
+      ),
+    )
+    stmts.push(env.DB.prepare("UPDATE appointments SET deposit_status = 'refunded', updated_at = ? WHERE id = ?").bind(ts, current.id))
+  } else fail(400, 'Acción no válida')
+  await env.DB.batch(stmts)
+  return json(await getAppointment(env.DB, current.id))
+})
+
+route('POST', 'appointments/([\\w-]+)/checkout', async ({ request, env, params }) => {
+  const current = await getAppointment(env.DB, params[0])
+  if (['cancelled', 'no_show'].includes(current.status)) fail(400, 'Esta cita está cancelada')
+  if (current.status === 'completed') fail(400, 'Esta cita ya se cobró')
+  const b = await readBody<{ parts: { amount: number; method: PaymentMethod }[]; tip: number; note: string }>(request)
+  const parts = Array.isArray(b.parts) ? b.parts : []
+  if (!parts.length || parts.length > 3) fail(400, 'Escribe cuánto te pagaron')
+  for (const p of parts) if (!Number.isInteger(p.amount) || p.amount < 0 || !METHODS.includes(p.method)) fail(400, 'Revisa los valores del cobro')
+  const tip = int(b.tip) ?? 0
+  if (tip < 0) fail(400, 'Propina no válida')
+  const ts = now()
+  const stmts = parts
+    .filter(p => p.amount > 0 || parts.length === 1)
+    .map((p, i) =>
+      env.DB.prepare("INSERT INTO payments (id, appointment_id, client_id, kind, amount, tip, method, note, paid_at, created_at) VALUES (?, ?, ?, 'service', ?, ?, ?, ?, ?, ?)").bind(
+        uid(),
+        current.id,
+        current.clientId,
+        p.amount,
+        i === 0 ? tip : 0,
+        p.method,
+        str(b.note, 300),
+        ts,
+        ts,
+      ),
+    )
+  stmts.push(env.DB.prepare("UPDATE appointments SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?").bind(ts, ts, current.id))
+  await env.DB.batch(stmts)
+  return json(await getAppointment(env.DB, current.id))
+})
+
+route('POST', 'messages', async ({ request, env }) => {
+  const b = await readBody<{ template: string; clientId: string; appointmentId: string | null }>(request)
+  const template = str(b.template, 40) ?? fail(400, 'Mensaje no válido')
+  await env.DB.prepare('INSERT INTO message_log (id, template, client_id, appointment_id, sent_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(uid(), template, str(b.clientId, 60), str(b.appointmentId, 60), now())
+    .run()
+  return json({ ok: true })
+})
+
+// ---------------------------------------------------------------- clients
+
+async function clientRows(db: D1Database, where = '1 = 1', binds: unknown[] = []): Promise<ClientListItem[]> {
+  const ts = now()
+  const { results } = await db
+    .prepare(
+      `SELECT c.*,
+        (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND a.status = 'completed') AS visits,
+        (SELECT MAX(a.starts_at) FROM appointments a WHERE a.client_id = c.id AND a.status = 'completed') AS last_visit,
+        (SELECT MIN(a.starts_at) FROM appointments a WHERE a.client_id = c.id AND a.status IN ('pending','confirmed') AND a.starts_at > ?) AS next_appointment,
+        (SELECT COUNT(*) FROM appointments a WHERE a.client_id = c.id AND a.status = 'no_show') AS no_shows
+       FROM clients c WHERE ${where} ORDER BY c.name COLLATE NOCASE LIMIT 1000`,
+    )
+    .bind(ts, ...binds)
+    .all<Record<string, unknown>>()
+  return results.map(r => ({
+    ...toClient(r),
+    visits: r.visits as number,
+    lastVisit: (r.last_visit as string) ?? null,
+    nextAppointment: (r.next_appointment as string) ?? null,
+    noShows: r.no_shows as number,
+  }))
+}
+
+route('GET', 'clients', async ({ env, url }) => {
+  const q = searchKey(url.searchParams.get('q') ?? '')
+  const digits = q.replace(/\D/g, '')
+  const list = q ? await clientRows(env.DB, 'c.search LIKE ?', [`%${digits.length >= 3 && digits.length === q.replace(/\s/g, '').length ? digits : q}%`]) : await clientRows(env.DB)
+  return json(list)
+})
+
+const clientFields = (b: Record<string, unknown>) => {
+  const out: Record<string, unknown> = {}
+  if ('name' in b) out.name = str(b.name, 80) ?? fail(400, 'Escribe el nombre de la clienta')
+  if ('phone' in b) out.phone = normalizePhone(String(b.phone ?? '')) ?? fail(400, 'El número de WhatsApp no es válido')
+  if ('birthday' in b) {
+    const v = b.birthday === null || b.birthday === '' ? null : String(b.birthday)
+    if (v && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) fail(400, 'Cumpleaños no válido')
+    out.birthday = v
+  }
+  if ('notes' in b) out.notes = str(b.notes, 2000)
+  if ('tags' in b) out.tags = JSON.stringify(Array.isArray(b.tags) ? (b.tags as unknown[]).map(t => String(t).slice(0, 30)).slice(0, 10) : [])
+  if ('depositRule' in b) out.deposit_rule = ['inherit', 'always', 'never'].includes(b.depositRule as string) ? b.depositRule : 'inherit'
+  return out
+}
+
+route('POST', 'clients', async ({ request, env }) => {
+  const f = clientFields(await readBody<Record<string, unknown>>(request))
+  if (!f.name || !f.phone) fail(400, 'Escribe el nombre y el WhatsApp')
+  const existing = await env.DB.prepare('SELECT id, name FROM clients WHERE phone = ?').bind(f.phone).first<{ id: string; name: string }>()
+  if (existing) fail(409, `Ese número ya es de ${existing.name}`)
+  const id = uid()
+  const cols = { id, ...f, search: searchKey(`${f.name} ${f.phone}`), source: 'admin', created_at: now(), updated_at: now() }
+  const keys = Object.keys(cols)
+  await env.DB.prepare(`INSERT INTO clients (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`)
+    .bind(...Object.values(cols))
+    .run()
+  const [client] = await clientRows(env.DB, 'c.id = ?', [id])
+  return json(client)
+})
+
+route('GET', 'clients/([\\w-]+)', async ({ env, params }) => {
+  const [client] = await clientRows(env.DB, 'c.id = ?', [params[0]])
+  if (!client) fail(404, 'Clienta no encontrada')
+  const [appointments, spent] = await Promise.all([
+    loadAppointments(env.DB, 'a.client_id = ?', [client.id], 'a.starts_at DESC'),
+    env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE client_id = ? AND kind != 'deposit'").bind(client.id).first<{ total: number }>(),
+  ])
+  const done = appointments.filter(a => a.status === 'completed').map(a => localDay(a.startsAt))
+  const gaps = done.slice(0, -1).map((d, i) => daysBetween(done[i + 1], d))
+  const detail: ClientDetail = { ...client, totalSpent: spent?.total ?? 0, avgDaysBetween: gaps.length ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : null, appointments }
+  return json(detail)
+})
+
+route('PATCH', 'clients/([\\w-]+)', async ({ request, env, params }) => {
+  const f = clientFields(await readBody<Record<string, unknown>>(request))
+  const row = await env.DB.prepare('SELECT name, phone FROM clients WHERE id = ?').bind(params[0]).first<{ name: string; phone: string }>()
+  if (!row) fail(404, 'Clienta no encontrada')
+  if (f.phone && f.phone !== row!.phone) {
+    const other = await env.DB.prepare('SELECT name FROM clients WHERE phone = ? AND id != ?').bind(f.phone, params[0]).first<{ name: string }>()
+    if (other) fail(409, `Ese número ya es de ${other.name}`)
+  }
+  if (!Object.keys(f).length) return json({ ok: true })
+  f.search = searchKey(`${f.name ?? row!.name} ${f.phone ?? row!.phone}`)
+  f.updated_at = now()
+  await env.DB.prepare(`UPDATE clients SET ${Object.keys(f).map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
+    .bind(...Object.values(f), params[0])
+    .run()
+  return json({ ok: true })
+})
+
+// ---------------------------------------------------------------- today
+
+route('GET', 'today', async ({ env }) => {
+  const day = todayLocal()
+  const tomorrow = addDays(day, 1)
+  const ts = now()
+  const [pending, todayList, tomorrowList, income, catalog, retouchRows, clients] = await Promise.all([
+    loadAppointments(env.DB, "a.status = 'pending' AND a.ends_at > ?", [ts]),
+    loadAppointments(env.DB, "a.starts_at >= ? AND a.starts_at < ? AND a.status != 'cancelled'", [toIso(day, 0), toIso(tomorrow, 0)]),
+    loadAppointments(env.DB, "a.starts_at >= ? AND a.starts_at < ? AND a.status IN ('pending','confirmed')", [toIso(tomorrow, 0), toIso(addDays(day, 2), 0)]),
+    env.DB.prepare('SELECT COALESCE(SUM(amount + tip), 0) AS total FROM payments WHERE paid_at >= ? AND paid_at < ?').bind(toIso(day, 0), toIso(tomorrow, 0)).first<{ total: number }>(),
+    loadCatalog(env.DB),
+    env.DB.prepare(
+      `SELECT a.client_id, c.name, c.phone, a.starts_at, s.retouch_days, aps.name AS service
+       FROM appointments a JOIN clients c ON c.id = a.client_id
+       JOIN appointment_services aps ON aps.appointment_id = a.id
+       JOIN services s ON s.id = aps.service_id
+       WHERE a.status = 'completed' AND s.retouch_days IS NOT NULL AND a.starts_at > ?
+       ORDER BY a.starts_at DESC`,
+    )
+      .bind(toIso(addDays(day, -120), 0))
+      .all<{ client_id: string; name: string; phone: string; starts_at: string; retouch_days: number; service: string }>(),
+    env.DB.prepare('SELECT id, name, phone, birthday FROM clients WHERE birthday IS NOT NULL').all<{ id: string; name: string; phone: string; birthday: string }>(),
+  ])
+
+  // Retouch: latest completed visit per client; due within the next 7 days or overdue up to 30, with nothing booked.
+  const upcoming = new Set(
+    (await env.DB.prepare("SELECT DISTINCT client_id FROM appointments WHERE status IN ('pending','confirmed') AND starts_at > ?").bind(ts).all<{ client_id: string }>()).results.map(r => r.client_id),
+  )
+  const seen = new Set<string>()
+  const retouch: TodayData['retouch'] = []
+  for (const r of retouchRows.results) {
+    if (seen.has(r.client_id)) continue
+    seen.add(r.client_id)
+    if (upcoming.has(r.client_id)) continue
+    const dueDay = addDays(localDay(r.starts_at), r.retouch_days)
+    const diff = daysBetween(day, dueDay)
+    if (diff <= 7 && diff >= -30) retouch.push({ id: r.client_id, name: r.name, phone: r.phone, lastVisit: r.starts_at, service: r.service, dueDay })
+  }
+  retouch.sort((a, b) => a.dueDay.localeCompare(b.dueDay))
+
+  const week = Array.from({ length: 7 }, (_, i) => addDays(day, i).slice(5))
+  const birthdays = clients.results.filter(c => week.includes(c.birthday)).sort((a, b) => week.indexOf(a.birthday) - week.indexOf(b.birthday))
+
+  const active = catalog.services.filter(s => s.active)
+  const data: TodayData = {
+    day,
+    pending,
+    today: todayList,
+    tomorrow: tomorrowList,
+    incomeToday: income?.total ?? 0,
+    birthdays,
+    retouch: retouch.slice(0, 20),
+    missingPrices: active.filter(s => s.price == null).length,
+    unconfirmedDurations: active.filter(s => !s.durationConfirmed).length,
+  }
+  return json(data)
+})
+
+// ---------------------------------------------------------------- money
+
+route('GET', 'money', async ({ env, url }) => {
+  const from = dayParam(url, 'from')
+  const to = dayParam(url, 'to')
+  if (daysBetween(from, to) < 0 || daysBetween(from, to) > 400) fail(400, 'Rango de fechas no válido')
+  const a = toIso(from, 0)
+  const b = toIso(addDays(to, 1), 0)
+  const span = daysBetween(from, to) + 1
+  const pa = toIso(addDays(from, -span), 0)
+
+  const [payments, expenses, services, top, counts, prevPay, prevExp] = await Promise.all([
+    env.DB.prepare('SELECT p.*, c.name AS client_name FROM payments p LEFT JOIN clients c ON c.id = p.client_id WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at DESC').bind(a, b).all<Record<string, unknown>>(),
+    env.DB.prepare('SELECT * FROM expenses WHERE spent_at >= ? AND spent_at < ? ORDER BY spent_at DESC').bind(a, b).all<Record<string, unknown>>(),
+    env.DB.prepare(
+      "SELECT aps.name, COUNT(*) AS count, COALESCE(SUM(aps.price), 0) AS total FROM appointment_services aps JOIN appointments ap ON ap.id = aps.appointment_id WHERE ap.status = 'completed' AND ap.starts_at >= ? AND ap.starts_at < ? GROUP BY aps.name ORDER BY count DESC LIMIT 8",
+    )
+      .bind(a, b)
+      .all<{ name: string; count: number; total: number }>(),
+    env.DB.prepare('SELECT c.id, c.name, SUM(p.amount) AS total FROM payments p JOIN clients c ON c.id = p.client_id WHERE p.paid_at >= ? AND p.paid_at < ? GROUP BY c.id ORDER BY total DESC LIMIT 5')
+      .bind(a, b)
+      .all<{ id: string; name: string; total: number }>(),
+    env.DB.prepare("SELECT SUM(status = 'completed') AS completed, SUM(status = 'no_show') AS no_shows FROM appointments WHERE starts_at >= ? AND starts_at < ?").bind(a, b).first<{ completed: number; no_shows: number }>(),
+    env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM payments WHERE paid_at >= ? AND paid_at < ?').bind(pa, a).first<{ total: number }>(),
+    env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE spent_at >= ? AND spent_at < ?').bind(pa, a).first<{ total: number }>(),
+  ])
+
+  const income = payments.results.reduce((s, p) => s + (p.amount as number), 0)
+  const tips = payments.results.reduce((s, p) => s + (p.tip as number), 0)
+  const spent = expenses.results.reduce((s, e) => s + (e.amount as number), 0)
+  const byMethod: Record<string, number> = {}
+  for (const p of payments.results) byMethod[p.method as string] = (byMethod[p.method as string] ?? 0) + (p.amount as number) + (p.tip as number)
+
+  const data: MoneySummary = {
+    from,
+    to,
+    income,
+    tips,
+    expenses: spent,
+    profit: income + tips - spent,
+    byMethod,
+    topServices: services.results,
+    topClients: top.results,
+    completed: counts?.completed ?? 0,
+    noShows: counts?.no_shows ?? 0,
+    payments: payments.results.map(p => ({
+      id: p.id as string,
+      appointmentId: (p.appointment_id as string) ?? null,
+      clientId: (p.client_id as string) ?? null,
+      clientName: (p.client_name as string) ?? null,
+      kind: p.kind as 'service',
+      amount: p.amount as number,
+      tip: p.tip as number,
+      method: p.method as PaymentMethod,
+      note: (p.note as string) ?? null,
+      paidAt: p.paid_at as string,
+    })),
+    expenseList: expenses.results.map(e => ({ id: e.id as string, category: e.category as ExpenseCategory, description: (e.description as string) ?? null, amount: e.amount as number, spentAt: e.spent_at as string })),
+    previous: { income: prevPay?.total ?? 0, expenses: prevExp?.total ?? 0, profit: (prevPay?.total ?? 0) - (prevExp?.total ?? 0) },
+  }
+  return json(data)
+})
+
+route('POST', 'expenses', async ({ request, env }) => {
+  const b = await readBody<{ category: ExpenseCategory; description: string; amount: number; day: string }>(request)
+  const amount = int(b.amount)
+  if (!amount || amount <= 0) fail(400, 'Escribe el valor del gasto')
+  if (!EXPENSE_CATEGORIES.includes(b.category as ExpenseCategory)) fail(400, 'Elige una categoría')
+  const day = isValidDay(b.day) ? b.day : todayLocal()
+  const id = uid()
+  await env.DB.prepare('INSERT INTO expenses (id, category, description, amount, spent_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, b.category, str(b.description, 200), amount, toIso(day as string, 12 * 60), now())
+    .run()
+  return json({ id })
+})
+
+route('DELETE', 'expenses/([\\w-]+)', async ({ env, params }) => {
+  await env.DB.prepare('DELETE FROM expenses WHERE id = ?').bind(params[0]).run()
+  return json({ ok: true })
+})
+
+route('DELETE', 'payments/([\\w-]+)', async ({ env, params }) => {
+  // Undo a payment typed by mistake. If it was the checkout of an appointment, the appointment goes back to "arrived".
+  const p = await env.DB.prepare('SELECT appointment_id, kind FROM payments WHERE id = ?').bind(params[0]).first<{ appointment_id: string | null; kind: string }>()
+  if (!p) fail(404, 'Pago no encontrado')
+  const stmts = [env.DB.prepare('DELETE FROM payments WHERE id = ?').bind(params[0])]
+  if (p!.appointment_id && p!.kind === 'service')
+    stmts.push(
+      env.DB.prepare(
+        "UPDATE appointments SET status = 'arrived', completed_at = NULL WHERE id = ? AND status = 'completed' AND NOT EXISTS (SELECT 1 FROM payments WHERE appointment_id = ? AND kind = 'service' AND id != ?)",
+      ).bind(p!.appointment_id, p!.appointment_id, params[0]),
+    )
+  if (p!.appointment_id && p!.kind === 'deposit') stmts.push(env.DB.prepare("UPDATE appointments SET deposit_status = 'pending' WHERE id = ?").bind(p!.appointment_id))
+  await env.DB.batch(stmts)
+  return json({ ok: true })
+})
+
+// ---------------------------------------------------------------- backup
+
+route('GET', 'backup', async ({ env }) => {
+  const tables = ['settings', 'working_hours', 'time_off', 'holiday_overrides', 'service_categories', 'services', 'clients', 'appointments', 'appointment_services', 'payments', 'expenses', 'message_log']
+  const out: Record<string, unknown[]> = {}
+  for (const t of tables) out[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results
+  return new Response(JSON.stringify({ exportedAt: now(), ...out }, null, 1), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="tatiana-arias-backup-${todayLocal()}.json"`, 'cache-control': 'no-store' },
+  })
+})
+
+/** Routes under /api/admin/* (the caller already checked the session and Origin). */
+export async function adminRoute(request: Request, env: Env, owner: Owner, path: string): Promise<Response> {
+  const url = new URL(request.url)
+  for (const [method, re, handler] of routes) {
+    if (method !== request.method) continue
+    const m = re.exec(path)
+    if (m) return handler({ request, env, owner, params: m.slice(1), url })
+  }
+  return fail(404, 'Ruta no encontrada')
+}

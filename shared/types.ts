@@ -1,0 +1,272 @@
+/** Types shared by the Worker (API) and the React app. Money is in whole pesos, instants are ISO UTC. */
+
+export type DepositRule = 'inherit' | 'always' | 'never'
+export type AppointmentStatus = 'pending' | 'confirmed' | 'arrived' | 'completed' | 'no_show' | 'cancelled'
+export type DepositStatus = 'none' | 'pending' | 'received' | 'refunded' | 'forfeited'
+export type PaymentMethod = 'cash' | 'nequi' | 'daviplata' | 'transfer' | 'card' | 'other'
+export type ExpenseCategory = 'supplies' | 'rent' | 'utilities' | 'transport' | 'training' | 'equipment' | 'other'
+export type TimeOffKind = 'block' | 'lunch' | 'day_off' | 'vacation' | 'personal'
+
+export interface Category {
+  id: string
+  name: string
+  sort: number
+  active: boolean
+}
+
+export interface Service {
+  id: string
+  categoryId: string
+  kind: 'service' | 'addon'
+  name: string
+  description: string | null
+  price: number | null
+  durationMin: number
+  durationConfirmed: boolean
+  retouchDays: number | null
+  bookableOnline: boolean
+  depositRule: DepositRule
+  active: boolean
+  sort: number
+}
+
+export interface WorkingRange {
+  id: string
+  weekday: number
+  startMin: number
+  endMin: number
+}
+
+export interface TimeOff {
+  id: string
+  startsAt: string
+  endsAt: string
+  kind: TimeOffKind
+  note: string | null
+}
+
+export interface Client {
+  id: string
+  name: string
+  phone: string
+  birthday: string | null
+  notes: string | null
+  tags: string[]
+  depositRule: DepositRule
+  source: 'admin' | 'online' | 'import'
+  createdAt: string
+}
+
+export interface ClientListItem extends Client {
+  visits: number
+  lastVisit: string | null
+  nextAppointment: string | null
+  noShows: number
+}
+
+export interface ClientDetail extends ClientListItem {
+  totalSpent: number
+  avgDaysBetween: number | null
+  appointments: AppointmentSummary[]
+}
+
+export interface AppointmentServiceLine {
+  serviceId: string | null
+  name: string
+  kind: 'service' | 'addon'
+  price: number | null
+  durationMin: number
+}
+
+export interface AppointmentSummary {
+  id: string
+  clientId: string
+  clientName: string
+  clientPhone: string
+  startsAt: string
+  endsAt: string
+  status: AppointmentStatus
+  source: 'admin' | 'online'
+  expectedTotal: number | null
+  depositRequired: boolean
+  depositAmount: number | null
+  depositStatus: DepositStatus
+  clientNote: string | null
+  internalNote: string | null
+  publicToken: string
+  services: AppointmentServiceLine[]
+  paid: number
+  messages: string[]
+}
+
+export interface Payment {
+  id: string
+  appointmentId: string | null
+  clientId: string | null
+  kind: 'service' | 'deposit' | 'refund'
+  amount: number
+  tip: number
+  method: PaymentMethod
+  note: string | null
+  paidAt: string
+}
+
+export interface Expense {
+  id: string
+  category: ExpenseCategory
+  description: string | null
+  amount: number
+  spentAt: string
+}
+
+export interface MoneySummary {
+  from: string
+  to: string
+  income: number
+  tips: number
+  expenses: number
+  profit: number
+  byMethod: Record<string, number>
+  topServices: { name: string; count: number; total: number }[]
+  topClients: { id: string; name: string; total: number }[]
+  completed: number
+  noShows: number
+  payments: (Payment & { clientName: string | null })[]
+  expenseList: Expense[]
+  previous: { income: number; expenses: number; profit: number }
+}
+
+export interface Owner {
+  id: string
+  name: string
+  email: string
+}
+
+/** Public, safe subset of the business shown on the booking page. */
+export interface PublicCatalog {
+  business: BusinessSettings
+  booking: Pick<BookingSettings, 'maxDaysAhead' | 'clientCancelHours' | 'minNoticeHours'>
+  policies: string
+  deposits: { enabled: boolean; paymentInstructions: string | null }
+  categories: Category[]
+  services: Service[]
+  hours: WorkingRange[]
+  turnstileSiteKey: string | null
+}
+
+export interface PublicAppointment {
+  token: string
+  status: AppointmentStatus
+  startsAt: string
+  endsAt: string
+  clientName: string
+  services: AppointmentServiceLine[]
+  expectedTotal: number | null
+  depositRequired: boolean
+  depositAmount: number | null
+  depositStatus: DepositStatus
+  canCancel: boolean
+  business: BusinessSettings
+  paymentInstructions: string | null
+}
+
+// ---------------------------------------------------------------- settings
+
+export interface BusinessSettings {
+  name: string
+  tagline: string
+  whatsapp: string
+  instagram: string
+  city: string
+  address: string | null
+  googleReviewUrl: string | null
+}
+
+export interface BookingSettings {
+  slotStepMin: number
+  bufferMin: number
+  minNoticeHours: number
+  maxDaysAhead: number
+  clientCancelHours: number
+  maxPendingPerPhone: number
+  remindUnconfirmedHours: number
+  workOnHolidays: boolean
+}
+
+export interface DepositSeason {
+  from: string // YYYY-MM-DD
+  to: string
+  label: string
+}
+
+export interface DepositSettings {
+  enabled: boolean
+  mode: 'fixed' | 'percent'
+  value: number
+  roundTo: number
+  seasons: DepositSeason[]
+  autoAlwaysAfterNoShows: number | null
+  paymentInstructions: string | null
+}
+
+export interface LoyaltySettings {
+  enabled: boolean
+  everyN: number
+  rewardType: 'percent' | 'fixed'
+  rewardValue: number
+}
+
+export interface GoalSettings {
+  monthlyIncome: number | null
+}
+
+export interface PolicySettings {
+  text: string
+}
+
+export type MessageKey =
+  | 'confirm'
+  | 'reminderDayBefore'
+  | 'reminderSameDay'
+  | 'depositRequest'
+  | 'depositReceived'
+  | 'rescheduled'
+  | 'cancelled'
+  | 'retouch'
+  | 'birthday'
+  | 'missYou'
+  | 'review'
+  | 'waitlist'
+
+export type MessageTemplates = Record<MessageKey, string>
+
+export interface Settings {
+  business: BusinessSettings
+  booking: BookingSettings
+  deposits: DepositSettings
+  loyalty: LoyaltySettings
+  goals: GoalSettings
+  policies: PolicySettings
+  messages: MessageTemplates
+}
+
+export interface Bootstrap {
+  owner: Owner
+  settings: Settings
+  categories: Category[]
+  services: Service[]
+  hours: WorkingRange[]
+  holidayOverrides: Record<string, boolean>
+}
+
+export interface TodayData {
+  day: string
+  pending: AppointmentSummary[]
+  today: AppointmentSummary[]
+  tomorrow: AppointmentSummary[]
+  incomeToday: number
+  birthdays: { id: string; name: string; phone: string; birthday: string }[]
+  retouch: { id: string; name: string; phone: string; lastVisit: string; service: string; dueDay: string }[]
+  missingPrices: number
+  unconfirmedDurations: number
+}

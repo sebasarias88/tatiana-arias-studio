@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+/* Design tokens — see DESIGN.md. Taken from Tatiana's own work: nudes, blush, wine, sand. */
+@theme {
+  --font-display: 'Cormorant Garamond Variable', 'Times New Roman', serif;
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
+
+  --color-cream: #fbf7f3; /* app background */
+  --color-surface: #ffffff;
+  --color-blush: #f4e4df; /* soft fills, selected chips */
+  --color-nude: #e9cfc8; /* borders, dividers on blush */
+  --color-sand: #d4b896; /* her Instagram highlight covers; "pending" state */
+  --color-wine: #7a2e3e; /* primary actions, confirmed state */
+  --color-wine-dark: #5e2230;
+  --color-ink: #2b2024; /* text */
+  --color-muted: #7d6e72; /* secondary text (AA on cream) */
+  --color-sage: #6f8f78; /* completed / money in */
+  --color-danger: #b4433f;
+  --color-whatsapp: #1f8f4e; /* AA-safe green for WhatsApp buttons */
+
+  --radius-card: 1.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-wine);
+    outline-offset: 2px;
+  }
+}
+
+/* Bottom sheet (phone) / side panel (desktop) entrance. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] > div {
+    animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  dialog.sheet[open]::backdrop {
+    animation: fade 220ms ease-out;
+  }
+  @media (min-width: 48rem) {
+    dialog.sheet[open] > div {
+      animation-name: sheet-left;
+    }
+  }
+  .toast {
+    animation: sheet-up 200ms ease-out;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes sheet-left {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Native date/time inputs keep the brand look and 16px (no iOS zoom). */
+input[type='date'],
+input[type='time'] {
+  font-size: 16px;
+  min-height: 2.75rem;
+}
