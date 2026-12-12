@@ -44,6 +44,6 @@
 	},
 	// Web Push public key (written by `pnpm setup:push`; the private key is a secret).
 	"vars": {
-		"VAPID_PUBLIC_KEY": ""
+		"VAPID_PUBLIC_KEY": "BFqYK2EEVvu45HVyj2hrneep2YeoWiqcR_rIGj6e1HQxT4J0N7oquHb2bYydupXqrRycukYKY1kwTqroQWT4SUY"
 	},
 }
