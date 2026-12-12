@@ -225,6 +225,11 @@ const getAppointment = async (db: D1Database, id: string) => {
   return a ?? fail(404, 'Cita no encontrada')
 }
 
+/** Every upcoming appointment (not cancelled), in order: the "Lista" view of the agenda. */
+route('GET', 'appointments/upcoming', async ({ env }) =>
+  json(await loadAppointments(env.DB, "a.ends_at > ? AND a.status IN ('pending','confirmed','arrived')", [now()])),
+)
+
 route('GET', 'appointments/([\\w-]+)', async ({ env, params }) => json(await getAppointment(env.DB, params[0])))
 
 route('POST', 'appointments', async ({ request, env }) => {

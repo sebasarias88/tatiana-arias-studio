@@ -8,11 +8,12 @@ import type { AppointmentSummary, TimeOff, TimeOffKind } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useBootstrap, useCalendar } from '@/lib/queries'
 import { Button, cx, ErrorBox, Field, IconButton, Picker, Segmented, Sheet, Skeleton, TextInput } from '@/components/ui'
+import { AgendaList } from './AgendaList'
 import { AppointmentSheet } from './AppointmentSheet'
 import { useNewAppointment } from './AppShell'
 import { statusTone } from './status'
 
-type Mode = 'day' | 'week' | 'month'
+type Mode = 'list' | 'day' | 'week' | 'month'
 const PX_PER_MIN = 1.1
 
 export function Agenda() {
@@ -26,7 +27,7 @@ export function Agenda() {
   }
 
   const range = useMemo(() => {
-    if (mode === 'day') return { from: day, to: day }
+    if (mode === 'day' || mode === 'list') return { from: day, to: day }
     if (mode === 'week') return { from: startOfWeek(day), to: addDays(startOfWeek(day), 6) }
     const days = monthDays(day.slice(0, 7))
     return { from: days[0], to: days[days.length - 1] }
@@ -34,7 +35,12 @@ export function Agenda() {
   const cal = useCalendar(range.from, range.to)
 
   const step = (n: number) => setDay(mode === 'day' ? addDays(day, n) : mode === 'week' ? addDays(day, 7 * n) : `${addMonths(day.slice(0, 7), n)}-01`)
-  const title = mode === 'month' ? capitalize(new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date(dayToIso(`${day.slice(0, 7)}-15`)))) : mode === 'week' ? `Semana del ${formatShortDate(dayToIso(range.from))}` : capitalize(formatLongDate(dayToIso(day)))
+  const title =
+    mode === 'month'
+      ? capitalize(new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date(dayToIso(`${day.slice(0, 7)}-15`))))
+      : mode === 'week'
+        ? `Semana del ${formatShortDate(dayToIso(range.from))}`
+        : capitalize(formatLongDate(dayToIso(day)))
 
   return (
     <div className="flex flex-col gap-4">
@@ -49,30 +55,35 @@ export function Agenda() {
         value={mode}
         onChange={setModeSaved}
         options={[
+          { value: 'list', label: 'Lista' },
           { value: 'day', label: 'Día' },
           { value: 'week', label: 'Semana' },
           { value: 'month', label: 'Mes' },
         ]}
       />
-      <div className="flex items-center justify-between gap-2">
-        <IconButton label="Anterior" onClick={() => step(-1)}>
-          <ChevronLeft className="size-5" />
-        </IconButton>
-        <div className="text-center">
-          <p className="font-semibold">{title}</p>
-          {mode === 'day' && holidayName(day) && <p className="text-xs text-wine">Festivo: {holidayName(day)}</p>}
+      {mode !== 'list' && (
+        <div className="flex items-center justify-between gap-2">
+          <IconButton label="Anterior" onClick={() => step(-1)}>
+            <ChevronLeft className="size-5" />
+          </IconButton>
+          <div className="text-center">
+            <p className="font-semibold">{title}</p>
+            {mode === 'day' && holidayName(day) && <p className="text-xs text-wine">Festivo: {holidayName(day)}</p>}
+          </div>
+          <IconButton label="Siguiente" onClick={() => step(1)}>
+            <ChevronRight className="size-5" />
+          </IconButton>
         </div>
-        <IconButton label="Siguiente" onClick={() => step(1)}>
-          <ChevronRight className="size-5" />
-        </IconButton>
-      </div>
-      {day !== todayLocal() && (
+      )}
+      {mode !== 'list' && day !== todayLocal() && (
         <button type="button" onClick={() => setDay(todayLocal())} className="-mt-2 self-center text-sm font-semibold text-wine underline">
           Volver a hoy
         </button>
       )}
 
-      {cal.isPending ? (
+      {mode === 'list' ? (
+        <AgendaList onOpen={setOpenId} />
+      ) : cal.isPending ? (
         <Skeleton className="h-[28rem]" />
       ) : cal.isError ? (
         <ErrorBox message="No se pudo cargar la agenda." onRetry={() => cal.refetch()} />
@@ -115,7 +126,21 @@ function useHourBounds(days: string[], appointments: AppointmentSummary[]) {
   return { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 }
 }
 
-function Column({ day, appointments, timeOff, bounds, onOpen, compact }: { day: string; appointments: AppointmentSummary[]; timeOff: TimeOff[]; bounds: { start: number; end: number }; onOpen: (id: string) => void; compact?: boolean }) {
+function Column({
+  day,
+  appointments,
+  timeOff,
+  bounds,
+  onOpen,
+  compact,
+}: {
+  day: string
+  appointments: AppointmentSummary[]
+  timeOff: TimeOff[]
+  bounds: { start: number; end: number }
+  onOpen: (id: string) => void
+  compact?: boolean
+}) {
   const { data } = useBootstrap()
   const newAppointment = useNewAppointment()
   const height = (bounds.end - bounds.start) * PX_PER_MIN
@@ -151,7 +176,11 @@ function Column({ day, appointments, timeOff, bounds, onOpen, compact }: { day: 
         const e = b.endsAt >= dayEnd ? bounds.end : Math.min(bounds.end, localMinutes(b.endsAt))
         if (e <= s) return null
         return (
-          <div key={b.id} className="pointer-events-none absolute inset-x-1 overflow-hidden rounded-xl bg-[repeating-linear-gradient(135deg,rgba(125,110,114,0.14)_0_6px,transparent_6px_12px)] px-2 py-1 text-xs text-muted" style={{ top: y(s), height: (e - s) * PX_PER_MIN }}>
+          <div
+            key={b.id}
+            className="pointer-events-none absolute inset-x-1 overflow-hidden rounded-xl bg-[repeating-linear-gradient(135deg,rgba(125,110,114,0.14)_0_6px,transparent_6px_12px)] px-2 py-1 text-xs text-muted"
+            style={{ top: y(s), height: (e - s) * PX_PER_MIN }}
+          >
             {b.note || 'Bloqueado'}
           </div>
         )
@@ -178,7 +207,9 @@ function Column({ day, appointments, timeOff, bounds, onOpen, compact }: { day: 
           </button>
         )
       })}
-      {nowMin != null && nowMin >= bounds.start && nowMin <= bounds.end && <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-wine" style={{ top: y(nowMin) }} aria-label="Ahora" />}
+      {nowMin != null && nowMin >= bounds.start && nowMin <= bounds.end && (
+        <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-wine" style={{ top: y(nowMin) }} aria-label="Ahora" />
+      )}
     </div>
   )
 }
@@ -260,7 +291,11 @@ function MonthView({ month, appointments, onPick }: { month: string; appointment
               type="button"
               onClick={() => onPick(d)}
               aria-label={`${formatLongDate(dayToIso(d))}: ${n} citas${holiday ? `, festivo ${holiday}` : ''}`}
-              className={cx('flex aspect-square flex-col items-center justify-center gap-1 rounded-xl text-sm', d === today ? 'bg-wine text-white' : 'hover:bg-blush', d < today && d !== today && 'text-muted')}
+              className={cx(
+                'flex aspect-square flex-col items-center justify-center gap-1 rounded-xl text-sm',
+                d === today ? 'bg-wine text-white' : 'hover:bg-blush',
+                d < today && d !== today && 'text-muted',
+              )}
             >
               <span className={cx('font-semibold', holiday && d !== today && 'text-wine')}>{Number(d.slice(8))}</span>
               <span className="flex h-1.5 gap-0.5">
@@ -348,7 +383,11 @@ function BlockTimeSheet({ open, onClose, day }: { open: boolean; onClose: () => 
                     </span>
                   </span>
                   <IconButton label="Quitar bloqueo" disabled={remove.isPending} onClick={() => remove.mutate(t.id)}>
-                    {remove.isPending && remove.variables === t.id ? <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Trash2 className="size-4 text-danger" />}
+                    {remove.isPending && remove.variables === t.id ? (
+                      <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                    ) : (
+                      <Trash2 className="size-4 text-danger" />
+                    )}
                   </IconButton>
                 </li>
               ))}

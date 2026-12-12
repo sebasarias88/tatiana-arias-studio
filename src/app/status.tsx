@@ -21,7 +21,7 @@ export const statusTone: Record<AppointmentStatus, { bar: string; fill: string; 
 }
 
 export function StatusBadge({ status }: { status: AppointmentStatus }) {
-  return <span className={cx('inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold', statusTone[status].badge)}>{statusLabel[status]}</span>
+  return <span className={cx('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap', statusTone[status].badge)}>{statusLabel[status]}</span>
 }
 
 export const depositLabel: Record<DepositStatus, string> = {
