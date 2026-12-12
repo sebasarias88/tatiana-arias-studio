@@ -8,6 +8,7 @@ import type { ClientListItem } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useClients } from '@/lib/queries'
 import { DuplicatesCard } from './ClientCleanup'
+import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { Button, cx, EmptyState, ErrorBox, Field, Sheet, SkeletonList, TextInput } from '@/components/ui'
 
 type Filter = 'all' | 'frequent' | 'new' | 'inactive' | 'birthday'
@@ -100,12 +101,14 @@ export function Clients() {
 function NewClientSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const create = useAction(() => api('admin/clients', { body: { name, phone } }), {
+  const [birthday, setBirthday] = useState<string | null>(null)
+  const create = useAction(() => api('admin/clients', { body: { name, phone, birthday: completeBirthday(birthday) } }), {
     success: 'Clienta guardada',
     invalidate: [['clients']],
     onSuccess: () => {
       setName('')
       setPhone('')
+      setBirthday(null)
       onClose()
     },
   })
@@ -126,6 +129,9 @@ function NewClientSheet({ open, onClose }: { open: boolean; onClose: () => void 
         </Field>
         <Field label="WhatsApp" htmlFor="new-phone" hint="10 dígitos, ej. 300 123 4567">
           <TextInput id="new-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="off" />
+        </Field>
+        <Field label="Cumpleaños (opcional)" htmlFor="new-bday" hint="Te aviso esa semana para que la felicites 🎂">
+          <BirthdayField id="new-bday" value={birthday} onChange={setBirthday} />
         </Field>
       </div>
     </Sheet>
