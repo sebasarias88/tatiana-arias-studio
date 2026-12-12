@@ -83,7 +83,7 @@ export function AppointmentPage() {
               <p className="text-muted">
                 {a.services.map(s => s.name).join(' + ')} · {formatDuration(duration)}
               </p>
-              <p className="font-semibold">{formatMoney(a.expectedTotal)}</p>
+              <p className="font-semibold">{a.complimentary ? 'Obsequio 🎁' : formatMoney(a.expectedTotal)}</p>
               {a.depositRequired && (
                 <div className="mt-2 rounded-2xl bg-blush px-4 py-3 text-sm">
                   <p className="font-semibold">

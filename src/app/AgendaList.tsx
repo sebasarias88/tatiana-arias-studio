@@ -55,7 +55,8 @@ export function AgendaList({ onOpen }: { onOpen: (id: string) => void }) {
 
   const all = data ?? []
   const pending = all.filter(a => a.status === 'pending').length
-  const expected = all.reduce((n, a) => n + (a.expectedTotal ?? 0), 0)
+  // Gifts are not charged, so they don't count in what she expects to earn.
+  const expected = all.reduce((n, a) => n + (a.complimentary ? 0 : (a.expectedTotal ?? 0)), 0)
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,7 +115,7 @@ export function AgendaList({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         groups.map(([day, items]) => {
           const label = dayLabel(day)
-          const total = items.reduce((n, a) => n + (a.expectedTotal ?? 0), 0)
+          const total = items.reduce((n, a) => n + (a.complimentary ? 0 : (a.expectedTotal ?? 0)), 0)
           return (
             <section key={day} aria-label={label.sub ?? label.title}>
               <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
@@ -182,7 +183,11 @@ function ListCard({ a, onOpen }: { a: AppointmentSummary; onOpen: (id: string) =
         <span className="truncate text-base font-semibold">{a.clientName}</span>
         <span className="line-clamp-2 text-sm text-muted">{a.services.map(s => s.name).join(' + ')}</span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
-          {a.expectedTotal != null && <span className="text-sm font-semibold text-wine tabular-nums">{formatMoney(a.expectedTotal)}</span>}
+          {a.complimentary ? (
+            <span className="inline-flex items-center rounded-full bg-sand/40 px-2 py-0.5 text-xs font-semibold">🎁 Obsequio</span>
+          ) : (
+            a.expectedTotal != null && <span className="text-sm font-semibold text-wine tabular-nums">{formatMoney(a.expectedTotal)}</span>
+          )}
           {a.source === 'online' && (
             <span className="inline-flex items-center gap-1 rounded-full bg-blush px-2 py-0.5 text-xs font-medium text-wine">
               <Globe className="size-3" /> En línea
