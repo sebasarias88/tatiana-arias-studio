@@ -42,6 +42,8 @@ export const defaultSettings: Settings = {
     instagram: 'nails_tatiana.arias',
     city: 'Armenia, Quindío',
     address: null,
+    directions: null,
+    mapsUrl: null,
     googleReviewUrl: null,
   },
   booking: { slotStepMin: 30, bufferMin: 15, minNoticeHours: 3, maxDaysAhead: 45, clientCancelHours: 24, maxPendingPerPhone: 2, remindUnconfirmedHours: 2, workOnHolidays: false },

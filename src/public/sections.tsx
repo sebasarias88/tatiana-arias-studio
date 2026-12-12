@@ -1,4 +1,6 @@
-import { CalendarPlus, Clock, MapPin, MessageCircle, Sparkles } from 'lucide-react'
+import { Brush, CalendarPlus, Clock, Eraser, Eye, Gem, Hand, Layers, MapPin, MessageCircle, Navigation, PenTool, Plus, Sparkles, type LucideIcon } from 'lucide-react'
+import { googleDirectionsUrl, mapEmbedUrl, mapQuery, wazeUrl } from '@shared/maps'
+import { searchKey } from '@shared/phone'
 import { useMemo, useState } from 'react'
 import { formatDuration, formatMoney } from '@shared/format'
 import { holidayName } from '@shared/holidays'
@@ -146,10 +148,19 @@ export function HoursCard({ catalog: c }: { catalog: PublicCatalog }) {
           </li>
         ))}
       </ul>
-      <p className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm text-muted">
-        <MapPin className="mt-0.5 size-4 shrink-0" />
-        {c.business.address ? `${c.business.address}, ${c.business.city}` : c.business.city}
-      </p>
+      {mapQuery(c.business) ? (
+        <a href="#ubicacion" className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm font-medium text-wine">
+          <MapPin className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {c.business.address}, {c.business.city} · <span className="underline">Ver mapa</span>
+          </span>
+        </a>
+      ) : (
+        <p className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm text-muted">
+          <MapPin className="mt-0.5 size-4 shrink-0" />
+          {c.business.city}
+        </p>
+      )}
     </div>
   )
 }
@@ -218,24 +229,52 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
               )
             })}
           </ul>
-          {addons.length > 0 && (
-            <div className="mt-6">
-              <p className="text-sm font-semibold">Adicionales</p>
-              <p className="text-sm text-muted">Los eliges al reservar.</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {addons.map(a => (
-                  <li key={a.id} className="rounded-full bg-surface px-3.5 py-1.5 text-sm ring-1 ring-nude/70">
-                    {a.name}
-                    {a.price != null && <span className="ml-1.5 font-semibold text-wine">{formatMoney(a.price)}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {addons.length > 0 && <AddonsCard addons={addons} />}
           <ServiceSheet catalog={c} service={detail} onClose={() => setDetail(null)} onBook={id => (setDetail(null), onBook(id))} />
         </>
       )}
     </section>
+  )
+}
+
+// ---------------------------------------------------------------- add-ons
+
+/** Icon by name, so add-ons Tatiana creates later also get a fitting one. */
+const addonIcons: [RegExp, LucideIcon][] = [
+  [/retir/, Eraser],
+  [/frances|french/, PenTool],
+  [/decor|disen|mano alzada/, Brush],
+  [/cristal|piedra|aplicac|strass/, Gem],
+  [/gato|cat ?eye/, Eye],
+  [/croma|reflect|espejo|chrome/, Sparkles],
+  [/relieve|3d/, Layers],
+]
+const addonIcon = (name: string) => addonIcons.find(([re]) => re.test(searchKey(name)))?.[1] ?? Plus
+
+function AddonsCard({ addons }: { addons: Service[] }) {
+  return (
+    <div className="mt-8 rounded-card bg-blush/60 p-5 md:p-6">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h3 className="font-display text-2xl font-semibold md:text-3xl">Adicionales</h3>
+          <p className="mt-0.5 text-sm text-muted">Súmalos a cualquier servicio. Los eliges al reservar.</p>
+        </div>
+      </div>
+      <ul className="mt-4 grid overflow-hidden rounded-2xl bg-surface ring-1 ring-nude/50 md:grid-cols-2">
+        {addons.map(a => {
+          const Icon = addonIcon(a.name)
+          return (
+            <li key={a.id} className="flex items-center gap-3 border-b border-nude/50 px-3.5 py-3 last:border-0 md:[&:nth-last-child(2):nth-child(odd)]:border-0 md:odd:border-r">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blush text-wine" aria-hidden>
+                <Icon className="size-[18px]" strokeWidth={1.75} />
+              </span>
+              <span className="min-w-0 flex-1 text-[15px] leading-snug font-medium">{a.name}</span>
+              <span className={cx('shrink-0 text-right text-sm tabular-nums', a.price == null ? 'text-muted' : 'font-semibold text-wine')}>{a.price == null ? 'Consultar' : `+ ${formatMoney(a.price)}`}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -275,5 +314,65 @@ function ServiceSheet({ catalog: c, service, onClose, onBook }: { catalog: Publi
         </div>
       )}
     </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------- location
+
+const linkBase = 'inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine'
+
+/** Map + "how to get there". Only shown once the studio has a street address. */
+export function LocationSection({ catalog: c }: { catalog: PublicCatalog }) {
+  const query = mapQuery(c.business)
+  const [loaded, setLoaded] = useState(false)
+  // On phones a map inside the page traps the scroll: it only moves after a tap.
+  const [interactive, setInteractive] = useState(false)
+  if (!query) return null
+  const b = c.business
+  return (
+    <section id="ubicacion" aria-labelledby="location-title" data-track="ubicacion" className="grid scroll-mt-6 gap-6 md:grid-cols-[1.35fr_1fr] md:items-center">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-blush ring-1 ring-nude/60 md:aspect-[5/4]">
+        {!loaded && <div className="absolute inset-0 bg-blush motion-safe:animate-pulse" aria-hidden />}
+        <iframe
+          title={`Mapa: ubicación de ${b.name}`}
+          src={mapEmbedUrl(query)}
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          onLoad={() => setLoaded(true)}
+          className="absolute inset-0 size-full border-0"
+        />
+        {!interactive && (
+          <button type="button" onClick={() => setInteractive(true)} className="absolute inset-0 flex items-end justify-center pb-4 md:hidden" aria-label="Activar el mapa para moverlo">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3.5 py-2 text-xs font-semibold shadow-sm ring-1 ring-nude/60">
+              <Hand className="size-3.5" /> Toca para mover el mapa
+            </span>
+          </button>
+        )}
+      </div>
+      <div>
+        <h2 id="location-title" className="font-display text-4xl font-semibold">
+          Cómo llegar
+        </h2>
+        <p className="mt-4 flex items-start gap-2 text-lg leading-snug font-semibold">
+          <MapPin className="mt-1 size-5 shrink-0 text-wine" />
+          <span>
+            {b.address}
+            <span className="block text-base font-normal text-muted">{b.city}</span>
+          </span>
+        </p>
+        {b.directions && <p className="mt-4 rounded-2xl bg-blush/70 px-4 py-3 text-[15px] leading-relaxed">{b.directions}</p>}
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <a href={googleDirectionsUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'google')} className={cx(linkBase, 'bg-wine text-white hover:bg-wine-dark')}>
+            <Navigation className="size-4" /> Google Maps
+          </a>
+          <a href={wazeUrl(query)} target="_blank" rel="noopener" onClick={() => track('directions', 'waze')} className={cx(linkBase, 'bg-surface text-ink ring-1 ring-nude hover:bg-blush/60')}>
+            <Navigation className="size-4" /> Waze
+          </a>
+        </div>
+        <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine">
+          <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
+        </a>
+      </div>
+    </section>
   )
 }

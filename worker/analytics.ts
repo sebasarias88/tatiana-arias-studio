@@ -12,7 +12,7 @@ import { fail, now, readBody } from './lib'
  * Tatiana's own visits (signed-in browser) are not counted.
  */
 
-const EVENTS = ['page_view', 'section', 'booking_open', 'booking_services', 'booking_day', 'booking_time', 'booking_done', 'whatsapp', 'gallery_open']
+const EVENTS = ['page_view', 'section', 'booking_open', 'booking_services', 'booking_day', 'booking_time', 'booking_done', 'whatsapp', 'gallery_open', 'directions', 'waitlist_join']
 const SOURCES = ['instagram', 'whatsapp', 'google', 'facebook', 'tiktok', 'direct', 'other']
 const DEVICES = ['mobile', 'tablet', 'desktop']
 
@@ -77,7 +77,7 @@ export async function visitsSummary(env: Env, days: number): Promise<Response> {
       .bind(from, to)
       .all<{ label: string; n: number }>()
 
-  const [visitors, views, byDay, sources, cities, devices, sections, opened, services, dayStep, timeStep, booked, whatsapp, picked] = await Promise.all([
+  const [visitors, views, byDay, sources, cities, devices, sections, opened, services, dayStep, timeStep, booked, whatsapp, picked, directions] = await Promise.all([
     uniq("event = 'page_view'"),
     db.prepare("SELECT COUNT(*) AS n FROM visits WHERE day BETWEEN ? AND ? AND event = 'page_view'").bind(from, to).first<{ n: number }>(),
     db.prepare("SELECT day, COUNT(DISTINCT visitor) AS n FROM visits WHERE day BETWEEN ? AND ? AND event = 'page_view' GROUP BY day ORDER BY day").bind(from, to).all<{ day: string; n: number }>(),
@@ -97,6 +97,7 @@ export async function visitsSummary(env: Env, days: number): Promise<Response> {
       )
       .bind(from, to)
       .all<{ label: string; n: number }>(),
+    uniq("event = 'directions'"),
   ])
   const fill: { day: string; n: number }[] = []
   for (let d = from; d <= to; d = addDays(d, 1)) fill.push({ day: d, n: byDay.results.find(r => r.day === d)?.n ?? 0 })
@@ -120,6 +121,7 @@ export async function visitsSummary(env: Env, days: number): Promise<Response> {
       { step: 'Reservaron', n: booked?.n ?? 0 },
     ],
     whatsappClicks: whatsapp?.n ?? 0,
+    directionsClicks: directions?.n ?? 0,
   }
   return json(data)
 }
