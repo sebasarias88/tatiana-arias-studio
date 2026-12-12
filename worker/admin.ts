@@ -120,6 +120,21 @@ route('POST', 'services', async ({ request, env }) => {
   return json({ id })
 })
 
+/**
+ * Deletes a service for good. Past and upcoming appointments keep their copy of the name,
+ * price and duration (appointment_services), and its photos stay in the gallery without a service.
+ */
+route('DELETE', 'services/([\\w-]+)', async ({ env, params }) => {
+  const row = await env.DB.prepare('SELECT name FROM services WHERE id = ?').bind(params[0]).first<{ name: string }>()
+  if (!row) fail(404, 'Servicio no encontrado')
+  await env.DB.batch([
+    env.DB.prepare('UPDATE appointment_services SET service_id = NULL WHERE service_id = ?').bind(params[0]),
+    env.DB.prepare('UPDATE gallery SET service_id = NULL WHERE service_id = ?').bind(params[0]),
+    env.DB.prepare('DELETE FROM services WHERE id = ?').bind(params[0]),
+  ])
+  return json({ ok: true })
+})
+
 route('PATCH', 'services/([\\w-]+)', async ({ request, env, params }) => {
   const f = serviceFields(await readBody<Record<string, unknown>>(request))
   if (!Object.keys(f).length) return json({ ok: true })
@@ -503,7 +518,7 @@ route('GET', 'clients/([\\w-]+)', async ({ env, params }) => {
   ])
   const done = appointments.filter(a => a.status === 'completed').map(a => localDay(a.startsAt))
   const gaps = done.slice(0, -1).map((d, i) => daysBetween(done[i + 1], d))
-  const photos = await env.DB.prepare('SELECT * FROM appointment_photos WHERE client_id = ? ORDER BY created_at DESC').bind(client.id).all<Record<string, unknown>>()
+  const photos = await env.DB.prepare("SELECT * FROM appointment_photos WHERE client_id = ? AND kind = 'result' ORDER BY created_at DESC").bind(client.id).all<Record<string, unknown>>()
   const detail: ClientDetail = {
     ...client,
     totalSpent: spent?.total ?? 0,
@@ -766,7 +781,13 @@ export const toGalleryItem = (r: Record<string, unknown>): GalleryItem => ({
   sort: r.sort as number,
 })
 
-const toAppointmentPhoto = (r: Record<string, unknown>): AppointmentPhoto => ({ id: r.id as string, appointmentId: r.appointment_id as string, key: r.r2_key as string, createdAt: r.created_at as string })
+const toAppointmentPhoto = (r: Record<string, unknown>): AppointmentPhoto => ({
+  id: r.id as string,
+  appointmentId: r.appointment_id as string,
+  key: r.r2_key as string,
+  kind: (r.kind as AppointmentPhoto['kind']) ?? 'result',
+  createdAt: r.created_at as string,
+})
 
 /** Deletes the stored file only when no gallery item or appointment photo still points to it. */
 async function deleteIfUnused(env: Env, key: string) {
@@ -831,14 +852,16 @@ route('GET', 'appointments/([\\w-]+)/photos', async ({ env, params }) => {
   return json(results.map(toAppointmentPhoto))
 })
 
-route('POST', 'appointments/([\\w-]+)/photos', async ({ request, env, params }) => {
+/** ?kind=reference for designs the client sent; results otherwise. Up to 10 of each per appointment. */
+route('POST', 'appointments/([\\w-]+)/photos', async ({ request, env, params, url }) => {
+  const kind = url.searchParams.get('kind') === 'reference' ? 'reference' : 'result'
   const a = await env.DB.prepare('SELECT client_id FROM appointments WHERE id = ?').bind(params[0]).first<{ client_id: string }>()
   if (!a) fail(404, 'Cita no encontrada')
-  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM appointment_photos WHERE appointment_id = ?').bind(params[0]).first<{ n: number }>()
-  if ((count?.n ?? 0) >= 10) fail(400, 'Máximo 10 fotos por cita')
+  const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM appointment_photos WHERE appointment_id = ? AND kind = ?').bind(params[0], kind).first<{ n: number }>()
+  if ((count?.n ?? 0) >= 10) fail(400, kind === 'reference' ? 'Máximo 10 fotos de referencia por cita' : 'Máximo 10 fotos por cita')
   const { key, bytes } = await storeUpload(request, env)
   const id = uid()
-  await env.DB.prepare('INSERT INTO appointment_photos (id, appointment_id, client_id, r2_key, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, params[0], a!.client_id, key, bytes, now()).run()
+  await env.DB.prepare('INSERT INTO appointment_photos (id, appointment_id, client_id, r2_key, bytes, kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, params[0], a!.client_id, key, bytes, kind, now()).run()
   return json({ id, key })
 })
 
@@ -854,10 +877,11 @@ route('DELETE', 'appointment-photos/([\\w-]+)', async ({ env, params }) => {
 route('POST', 'appointment-photos/([\\w-]+)/to-gallery', async ({ env, params }) => {
   const row = await env.DB.prepare(
     `SELECT ap.r2_key, (SELECT aps.service_id FROM appointment_services aps WHERE aps.appointment_id = ap.appointment_id AND aps.kind = 'service' ORDER BY aps.sort LIMIT 1) AS service_id
-     FROM appointment_photos ap WHERE ap.id = ?`,
+     FROM appointment_photos ap WHERE ap.id = ? AND ap.kind = 'result'`,
   )
     .bind(params[0])
     .first<{ r2_key: string; service_id: string | null }>()
+  // Reference photos are other people's designs: they never go to her public gallery.
   if (!row) fail(404, 'Foto no encontrada')
   if (await env.DB.prepare('SELECT 1 FROM gallery WHERE r2_key = ?').bind(row!.r2_key).first()) fail(409, 'Esta foto ya está en tu galería')
   const top = await env.DB.prepare('SELECT COALESCE(MIN(sort), 1) - 1 AS s FROM gallery').first<{ s: number }>()

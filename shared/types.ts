@@ -94,6 +94,8 @@ export interface AppointmentSummary {
   depositStatus: DepositStatus
   clientNote: string | null
   internalNote: string | null
+  /** How many reference photos (designs the client sent) the appointment has. */
+  referencePhotos: number
   publicToken: string
   services: AppointmentServiceLine[]
   paid: number
@@ -146,10 +148,14 @@ export interface GalleryItem {
   sort: number
 }
 
+export type AppointmentPhotoKind = 'result' | 'reference'
+
 export interface AppointmentPhoto {
   id: string
   appointmentId: string
   key: string
+  /** result = her finished work; reference = design the client sent (private). */
+  kind: AppointmentPhotoKind
   createdAt: string
 }
 
