@@ -16,7 +16,7 @@ Documento maestro del sistema. Todo lo que se construya debe salir de aquí; si 
 | Ruta | `/` (y `/cita/:token`) | `/app/*` |
 | Quién la usa | Sus clientas, desde el link de la bio de Instagram | Solo Tatiana (con login) |
 | Dispositivo | Celular (abre desde Instagram) | iPhone, instalada en la pantalla de inicio (PWA) |
-| Objetivo | Ver días y horas libres y separar la cita | Agenda, clientas, plata, insumos, mensajes |
+| Objetivo | Ver días y horas libres y separar la cita | Agenda, clientas, dinero, insumos, mensajes |
 
 Ambas viven en un solo proyecto y un solo despliegue de Cloudflare.
 
@@ -109,7 +109,7 @@ Mobile-first: la clienta llega desde Instagram, casi siempre dentro del navegado
 
 **Login:** correo + contraseña, con sesión de 30 días en el iPhone. Opcional: PIN de 4 dígitos para reabrir rápido. No hay registro público; la primera vez se crea la dueña con un asistente.
 
-**Navegación inferior (pulgar):** Hoy · Agenda · Clientas · Plata · Más. Botón flotante **"+ Cita"** en todas las pantallas.
+**Navegación inferior (pulgar):** Hoy · Agenda · Clientas · Dinero · Más. Botón flotante **"+ Cita"** en todas las pantallas.
 
 ### 5.1 Hoy
 - Saludo y fecha. Tarjetas: ingresos de hoy, citas de hoy y por confirmar.
@@ -131,7 +131,7 @@ Mobile-first: la clienta llega desde Instagram, casi siempre dentro del navegado
 - **Ficha:** nombre, WhatsApp, cumpleaños, notas ("le gusta almendrada", "piel sensible"), etiquetas, regla de abono (heredar / nunca / siempre), historial de citas con **fotos de cada diseño** y servicios, total gastado, visitas, frecuencia promedio, **inasistencias**, próxima cita y botón WhatsApp.
 - **Retoque sugerido:** última cita + días de retoque del servicio (semipermanente ~21 días, configurable por servicio).
 
-### 5.4 Plata
+### 5.4 Dinero
 - **Cobrar** (al terminar una cita): precio esperado prellenado y editable (descuento o extra), propina, método (efectivo, Nequi, Daviplata, transferencia/Bre-B, tarjeta, otro) y pago dividido en dos métodos. El abono ya recibido se descuenta solo.
 - **Gastos:** monto, categoría (insumos, arriendo, servicios públicos, transporte, capacitación, otros), fecha y nota. Si es una compra de insumos, suma stock.
 - **Resumen** de día / semana / mes / rango: ingresos, gastos, **ganancia real**, propinas, por método de pago, servicios más vendidos, mejores clientas, inasistencias y comparación con el periodo anterior. Gráficas simples.

@@ -9,6 +9,7 @@ import { api, errorMessage } from '@/lib/api'
 import { Button, cx, ErrorBox, Skeleton } from '@/components/ui'
 import { downloadIcs } from './ics'
 import { track } from './track'
+import { PaymentAccounts } from './PaymentAccounts'
 
 const statusText: Record<PublicAppointment['status'], { label: string; tone: string }> = {
   pending: { label: 'Por confirmar', tone: 'bg-sand/35' },
@@ -86,7 +87,12 @@ export function AppointmentPage() {
                 <p className="font-semibold">
                   Abono de {formatMoney(a.depositAmount)}: {a.depositStatus === 'received' ? 'recibido ✓' : 'pendiente'}
                 </p>
-                {a.depositStatus === 'pending' && a.paymentInstructions && <p className="mt-1 whitespace-pre-line">{a.paymentInstructions}</p>}
+                {a.depositStatus === 'pending' && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <PaymentAccounts accounts={a.payments} />
+                    {a.paymentInstructions && <p className="whitespace-pre-line">{a.paymentInstructions}</p>}
+                  </div>
+                )}
               </div>
             )}
             <p className="mt-2 text-sm text-muted">{a.business.address ? `${a.business.address}, ${a.business.city}` : a.business.city}</p>

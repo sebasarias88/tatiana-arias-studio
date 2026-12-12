@@ -13,6 +13,7 @@ export const defaultMessages: MessageTemplates = {
   missYou: 'Hola {nombre} 💖 ¡Hace rato no te veo! Cuando quieras consentir tus uñitas, aquí estoy. Reserva aquí: {link_reservas}',
   review: 'Hola {nombre} ✨ Gracias por venir. Si te gustó el resultado, me ayudarías mucho dejando tu opinión aquí: {link_resena} 💖',
   waitlist: 'Hola {nombre} 💅🏻 Se liberó un espacio el {fecha}. ¿Lo quieres? Reserva aquí: {link_reservas}',
+  paymentRequest: 'Hola {nombre} 💅🏻 El valor de tu servicio es {precio}. Puedes pagarme por:\n\n{datos_pago}\n\n¡Gracias por venir! ✨',
 }
 
 export const messageLabels: Record<MessageKey, string> = {
@@ -28,9 +29,11 @@ export const messageLabels: Record<MessageKey, string> = {
   missYou: 'Te extrañamos',
   review: 'Pedir reseña',
   waitlist: 'Se liberó un espacio',
+  paymentRequest: 'Datos para pagar',
 }
 
 export const defaultSettings: Settings = {
+  payments: { accounts: [] },
   business: {
     name: 'Tatiana Arias Estudio',
     tagline: 'Manos y pies con amor y detalle',

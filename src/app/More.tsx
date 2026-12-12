@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, BarChart3, CalendarCog, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
+import { ArrowLeft, BarChart3, CalendarCog, CreditCard, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 const items = [
@@ -8,6 +8,7 @@ const items = [
   { to: '/app/mas/galeria', icon: Images, label: 'Fotos y galería', hint: 'Tus trabajos en la página de reservas' },
   { to: '/app/mas/horario', icon: Clock, label: 'Horario y festivos', hint: 'Días y horas en que atiendes' },
   { to: '/app/mas/reservas', icon: CalendarCog, label: 'Reglas de reserva', hint: 'Anticipación, margen entre citas, políticas' },
+  { to: '/app/mas/cuentas', icon: CreditCard, label: 'Cuentas de pago', hint: 'Nequi, Daviplata, Bancolombia, llave y QR' },
   { to: '/app/mas/abonos', icon: PiggyBank, label: 'Abonos', hint: 'Cuándo pedir abono y tus datos de pago' },
   { to: '/app/mas/mensajes', icon: MessageSquareText, label: 'Mensajes de WhatsApp', hint: 'Edita los textos que envías' },
   { to: '/app/mas/fidelidad', icon: Gift, label: 'Fidelidad y metas', hint: 'Premio por visitas y meta del mes' },

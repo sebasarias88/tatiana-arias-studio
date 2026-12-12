@@ -52,6 +52,7 @@ async function publicAppointment(env: Env, tokenValue: string): Promise<PublicAp
     canCancel: ['pending', 'confirmed'].includes(a.status) && hoursLeft >= settings.booking.clientCancelHours,
     business: settings.business,
     paymentInstructions: a.depositRequired ? settings.deposits.paymentInstructions : null,
+    payments: settings.payments.accounts,
   }
 }
 
@@ -75,6 +76,7 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
       booking: { maxDaysAhead: settings.booking.maxDaysAhead, clientCancelHours: settings.booking.clientCancelHours, minNoticeHours: settings.booking.minNoticeHours },
       policies: settings.policies.text,
       deposits: { enabled: settings.deposits.enabled || settings.deposits.seasons.length > 0, paymentInstructions: settings.deposits.paymentInstructions },
+      payments: settings.payments.accounts,
       categories: catalog.categories.filter(c => c.active && usedCategories.has(c.id)),
       services,
       hours,

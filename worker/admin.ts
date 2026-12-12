@@ -48,6 +48,21 @@ route('PUT', 'settings/(\\w+)', async ({ request, env, params }) => {
     if (!phone) fail(400, 'El WhatsApp del negocio no es válido')
     next.whatsapp = phone
   }
+  if (key === 'payments') {
+    const types = ['nequi', 'daviplata', 'bancolombia', 'llave', 'bank', 'other']
+    const list = Array.isArray(next.accounts) ? (next.accounts as Record<string, unknown>[]).slice(0, 12) : []
+    const accounts = list.map(a => {
+      const number = str(a.number, 60)
+      if (!number) fail(400, 'Cada cuenta necesita su número o llave')
+      const qrKey = typeof a.qrKey === 'string' && /^u\/[0-9a-f-]{36}$/.test(a.qrKey) ? a.qrKey : null
+      return { id: str(a.id, 60) ?? uid(), type: types.includes(a.type as string) ? a.type : 'other', label: str(a.label, 40), number, holder: str(a.holder, 60), qrKey }
+    })
+    // Remove QR images that are no longer used by any account.
+    const before = ((current.accounts as { qrKey: string | null }[]) ?? []).map(a => a.qrKey).filter((k): k is string => !!k)
+    const after = new Set(accounts.map(a => a.qrKey).filter(Boolean))
+    for (const k of before) if (!after.has(k)) await deleteIfUnused(env, k)
+    next.accounts = accounts
+  }
   if (key === 'booking') {
     for (const k of ['slotStepMin', 'bufferMin', 'minNoticeHours', 'maxDaysAhead', 'clientCancelHours', 'maxPendingPerPhone', 'remindUnconfirmedHours'])
       if (typeof next[k] !== 'number' || (next[k] as number) < 0 || (next[k] as number) > 1000) fail(400, 'Revisa los números de las reglas de reserva')
@@ -651,6 +666,12 @@ async function deleteIfUnused(env: Env, key: string) {
   const used = await env.DB.prepare('SELECT (SELECT COUNT(*) FROM gallery WHERE r2_key = ?) + (SELECT COUNT(*) FROM appointment_photos WHERE r2_key = ?) AS n').bind(key, key).first<{ n: number }>()
   if (!used?.n) await deleteMedia(env, key)
 }
+
+/** Generic image upload (QR codes). Returns the storage key; the caller saves it in settings. */
+route('POST', 'media', async ({ request, env }) => {
+  const { key } = await storeUpload(request, env)
+  return json({ key })
+})
 
 route('GET', 'gallery', async ({ env }) => {
   const { results } = await env.DB.prepare('SELECT * FROM gallery ORDER BY sort, created_at').all<Record<string, unknown>>()

@@ -83,7 +83,7 @@ export function DayTimePicker({ serviceIds, value, onChange, excludeId, force, o
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1" role="radiogroup" aria-label="Día">
+      <div className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]" role="radiogroup" aria-label="Día">
         {days.map(d => {
           const on = d === day
           const label = formatShortDate(dayToIso(d)).split(' ')

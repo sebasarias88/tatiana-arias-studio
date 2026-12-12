@@ -1,13 +1,13 @@
 # Tatiana Arias Estudio
 
-Agenda, clientas, plata e insumos para Tatiana Arias, más la página pública donde sus clientas separan su cita.
+Agenda, clientas, dinero e insumos para Tatiana Arias, más la página pública donde sus clientas separan su cita.
 Ver `docs/SPEC.md` y `DESIGN.md`.
 
 ## Qué hay
 
 - **Página pública** (`/`): servicios con precios, horario, políticas y reserva en 4 pasos (servicios → día → hora → datos). Solo muestra horas realmente libres, evita dobles reservas, permite agregar la cita al calendario del celular y abre WhatsApp con el mensaje listo.
 - **Página de la cita** (`/cita/:token`): la clienta ve su cita, el abono y puede cancelar hasta X horas antes.
-- **App de Tatiana** (`/app`): Hoy, Agenda (día, semana, mes, bloqueos), Clientas (ficha, historial, fotos de sus diseños, retoques, cumpleaños), Plata (cobros, gastos, ganancia real, meta) y Más (visitas, servicios, fotos y galería, horario y festivos, reglas, abonos, mensajes de WhatsApp, fidelidad, negocio, almacenamiento, instalar, cuenta y copia de seguridad).
+- **App de Tatiana** (`/app`): Hoy, Agenda (día, semana, mes, bloqueos), Clientas (ficha, historial, fotos de sus diseños, retoques, cumpleaños), Dinero (cobros, gastos, ganancia real, meta) y Más (visitas, servicios, fotos y galería, horario y festivos, reglas, abonos, mensajes de WhatsApp, fidelidad, negocio, almacenamiento, instalar, cuenta y copia de seguridad).
 - **Fotos**: se optimizan en el celular antes de subir (~150 KB) y se guardan en Workers KV. Galería pública, fotos por servicio y fotos del resultado de cada cita.
 - **Visitas**: analítica propia y anónima (sin cookies ni IPs), con fuente (Instagram, WhatsApp, Google…), ciudad, equipo, secciones vistas y embudo de reserva. Las visitas de Tatiana no cuentan.
 - **Almacenamiento**: uso frente a los límites gratis y botones para liberar espacio (nunca borra clientas, citas ni pagos).

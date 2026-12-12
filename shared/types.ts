@@ -165,6 +165,7 @@ export interface PublicCatalog {
   booking: Pick<BookingSettings, 'maxDaysAhead' | 'clientCancelHours' | 'minNoticeHours'>
   policies: string
   deposits: { enabled: boolean; paymentInstructions: string | null }
+  payments: PaymentAccount[]
   categories: Category[]
   services: Service[]
   hours: WorkingRange[]
@@ -186,6 +187,7 @@ export interface PublicAppointment {
   canCancel: boolean
   business: BusinessSettings
   paymentInstructions: string | null
+  payments: PaymentAccount[]
 }
 
 // ---------------------------------------------------------------- settings
@@ -227,6 +229,23 @@ export interface DepositSettings {
   paymentInstructions: string | null
 }
 
+export type PaymentAccountType = 'nequi' | 'daviplata' | 'bancolombia' | 'llave' | 'bank' | 'other'
+
+export interface PaymentAccount {
+  id: string
+  type: PaymentAccountType
+  /** Bank name for "bank"/"other", or an optional nickname. */
+  label: string | null
+  number: string
+  holder: string | null
+  /** Stored QR image ("u/<uuid>"), shown on /pagar and shareable from the app. */
+  qrKey: string | null
+}
+
+export interface PaymentSettings {
+  accounts: PaymentAccount[]
+}
+
 export interface LoyaltySettings {
   enabled: boolean
   everyN: number
@@ -255,10 +274,12 @@ export type MessageKey =
   | 'missYou'
   | 'review'
   | 'waitlist'
+  | 'paymentRequest'
 
 export type MessageTemplates = Record<MessageKey, string>
 
 export interface Settings {
+  payments: PaymentSettings
   business: BusinessSettings
   booking: BookingSettings
   deposits: DepositSettings

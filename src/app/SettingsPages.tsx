@@ -214,7 +214,7 @@ function DepositsForm({ s }: { s: Settings }) {
             onChange={e => set({ autoAlwaysAfterNoShows: e.target.value ? Number(e.target.value.replace(/\D/g, '')) || null : null })}
           />
         </Field>
-        <Field label="Tus datos de pago (los ve la clienta)" htmlFor="dp-pay" hint="Ej.: Nequi 321 210 1352 a nombre de Tatiana Arias.">
+        <Field label="Nota para el pago (opcional)" htmlFor="dp-pay" hint="Tus cuentas y QR se ponen en Más → Cuentas de pago. Aquí solo una nota extra, ej.: “Envía el comprobante por WhatsApp”.">
           <TextArea id="dp-pay" value={d.paymentInstructions ?? ''} onChange={e => set({ paymentInstructions: e.target.value || null })} />
         </Field>
       </Card>
@@ -276,6 +276,7 @@ function MessagesForm({ s }: { s: Settings }) {
     origin: location.origin,
     business: s.business,
     deposits: s.deposits,
+    payments: s.payments.accounts,
     clientName: 'Laura Gómez',
     appointment: {
       startsAt: new Date(Date.now() + 864e5).toISOString().slice(0, 11) + '15:00:00.000Z',
@@ -358,7 +359,7 @@ function LoyaltyForm({ s }: { s: Settings }) {
         </Button>
       </Card>
       <Card className="flex flex-col gap-3">
-        <Field label="Meta de ingresos del mes" htmlFor="goal" hint="Se ve como barra en Plata.">
+        <Field label="Meta de ingresos del mes" htmlFor="goal" hint="Se ve como barra en Dinero.">
           <MoneyInput id="goal" value={goal} onChange={setGoal} />
         </Field>
         <Button variant="secondary" loading={saveGoal.isPending} onClick={() => saveGoal.mutate({ monthlyIncome: goal })}>

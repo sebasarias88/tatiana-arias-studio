@@ -59,17 +59,17 @@ export function Today() {
           {data.pending.length > 0 && (
             <section>
               <SectionTitle>Por confirmar ({data.pending.length})</SectionTitle>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-5">
                 {data.pending.map(a => (
-                  <Card key={a.id} className="flex flex-col gap-3 !bg-sand/15">
+                  <div key={a.id} className="flex flex-col gap-2">
                     <AppointmentCard a={a} onOpen={setOpenId} />
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 px-1">
                       <Button className="flex-1" icon={<Check className="size-4" />} loading={confirm.isPending && confirm.variables === a.id} disabled={confirm.isPending} onClick={() => confirm.mutate(a.id)}>
                         Confirmar
                       </Button>
                       <WhatsAppButton template={a.depositRequired && a.depositStatus === 'pending' ? 'depositRequest' : 'confirm'} phone={a.clientPhone} clientName={a.clientName} appointment={a} label={a.depositRequired && a.depositStatus === 'pending' ? 'Pedir abono' : 'Escribirle'} />
                     </div>
-                  </Card>
+                  </div>
                 ))}
               </div>
             </section>

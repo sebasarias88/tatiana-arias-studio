@@ -215,7 +215,28 @@ export interface PickerOption<T extends string> {
 }
 
 /** Replaces <select>: opens a sheet with the options (and a search box when there are more than 8). */
-export function Picker<T extends string>({ value, onChange, options, placeholder = 'Elegir…', label, id, loading }: { value: T | null; onChange: (v: T) => void; options: PickerOption<T>[]; placeholder?: string; label: string; id?: string; loading?: boolean }) {
+export function Picker<T extends string>({
+  value,
+  onChange,
+  options,
+  placeholder = 'Elegir…',
+  label,
+  id,
+  loading,
+  columns,
+  searchable = true,
+}: {
+  value: T | null
+  onChange: (v: T) => void
+  options: PickerOption<T>[]
+  placeholder?: string
+  label: string
+  id?: string
+  loading?: boolean
+  /** Show options as a grid of buttons (days, months) instead of a list. */
+  columns?: number
+  searchable?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const current = options.find(o => o.value === value)
@@ -240,7 +261,7 @@ export function Picker<T extends string>({ value, onChange, options, placeholder
         {loading ? <Spinner className="text-muted" /> : <ChevronDown className="size-4 shrink-0 text-muted" />}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        {options.length > 8 && (
+        {searchable && !columns && options.length > 8 && (
           <div className="sticky top-0 z-10 bg-cream pb-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" />
@@ -248,6 +269,27 @@ export function Picker<T extends string>({ value, onChange, options, placeholder
             </div>
           </div>
         )}
+        {columns ? (
+          <ul role="listbox" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+            {options.map(o => (
+              <li key={o.value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={o.value === value}
+                  disabled={o.disabled}
+                  onClick={() => {
+                    onChange(o.value)
+                    setOpen(false)
+                  }}
+                  className={cx('h-12 w-full rounded-2xl text-[15px] font-semibold ring-1 transition-colors', o.value === value ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude hover:bg-blush/60', o.disabled && 'opacity-40')}
+                >
+                  {o.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <ul role="listbox" aria-label={label} className="flex flex-col gap-1">
           {filtered.map(o => (
             <li key={o.value}>
@@ -272,6 +314,7 @@ export function Picker<T extends string>({ value, onChange, options, placeholder
           ))}
           {!filtered.length && <li className="px-4 py-6 text-center text-muted">Sin resultados</li>}
         </ul>
+        )}
       </Sheet>
     </>
   )
