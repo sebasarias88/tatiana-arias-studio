@@ -45,23 +45,25 @@ export function Clients() {
           Nueva
         </Button>
       </header>
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" />
-        <TextInput value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre o número" className="pl-10" aria-label="Buscar clienta" aria-busy={isFetching || undefined} />
-      </div>
-      <div className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]" role="radiogroup" aria-label="Filtro">
-        {filters.map(f => (
-          <button
-            key={f.value}
-            type="button"
-            role="radio"
-            aria-checked={filter === f.value}
-            onClick={() => setFilter(f.value)}
-            className={cx('h-9 shrink-0 rounded-full px-4 text-sm font-semibold ring-1', filter === f.value ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude')}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+        <div className="relative lg:w-96 lg:shrink-0">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" />
+          <TextInput value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre o número" className="pl-10" aria-label="Buscar clienta" aria-busy={isFetching || undefined} />
+        </div>
+        <div className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] lg:mx-0 lg:px-0" role="radiogroup" aria-label="Filtro">
+          {filters.map(f => (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={filter === f.value}
+              onClick={() => setFilter(f.value)}
+              className={cx('h-9 shrink-0 rounded-full px-4 text-sm font-semibold ring-1', filter === f.value ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude')}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {!q && <DuplicatesCard />}
@@ -72,17 +74,39 @@ export function Clients() {
         <ErrorBox message="No se pudieron cargar las clientas." onRetry={() => refetch()} />
       ) : list.length ? (
         <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
+          {/* Desktop: column headers */}
+          <li
+            aria-hidden
+            className="hidden border-b border-nude/50 bg-blush/40 px-5 py-2.5 text-xs font-semibold tracking-wide text-muted uppercase lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_0.7fr_1fr_1fr_1.25rem] lg:gap-4"
+          >
+            <span>Clienta</span>
+            <span>WhatsApp</span>
+            <span>Visitas</span>
+            <span>Última visita</span>
+            <span>Próxima cita</span>
+            <span />
+          </li>
           {list.map(c => (
             <li key={c.id} className="border-b border-nude/50 last:border-0">
-              <Link to="/app/clientas/$id" params={{ id: c.id }} className="flex items-center gap-3 px-4 py-3 hover:bg-blush/40">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-blush font-display text-lg font-semibold text-wine">{c.name.charAt(0).toUpperCase()}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{c.name}</span>
-                  <span className="block truncate text-sm text-muted">
-                    {formatPhone(c.phone)} · {c.visits} {c.visits === 1 ? 'visita' : 'visitas'}
-                    {c.nextAppointment ? ` · próxima ${formatShortDate(c.nextAppointment)}` : c.lastVisit ? ` · última ${formatShortDate(c.lastVisit)}` : ''}
+              <Link
+                to="/app/clientas/$id"
+                params={{ id: c.id }}
+                className="flex items-center gap-3 px-4 py-3 hover:bg-blush/40 lg:items-center lg:px-5 lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_0.7fr_1fr_1fr_1.25rem] lg:gap-4"
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-blush font-display text-lg font-semibold text-wine lg:size-10">{c.name.charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{c.name}</span>
+                    <span className="block truncate text-sm text-muted lg:hidden">
+                      {formatPhone(c.phone)} · {c.visits} {c.visits === 1 ? 'visita' : 'visitas'}
+                      {c.nextAppointment ? ` · próxima ${formatShortDate(c.nextAppointment)}` : c.lastVisit ? ` · última ${formatShortDate(c.lastVisit)}` : ''}
+                    </span>
                   </span>
                 </span>
+                <span className="hidden text-sm tabular-nums lg:block">{formatPhone(c.phone)}</span>
+                <span className="hidden text-sm tabular-nums lg:block">{c.visits}</span>
+                <span className="hidden text-sm text-muted lg:block">{c.lastVisit ? formatShortDate(c.lastVisit) : '—'}</span>
+                <span className={cx('hidden text-sm lg:block', c.nextAppointment ? 'font-semibold text-wine' : 'text-muted')}>{c.nextAppointment ? formatShortDate(c.nextAppointment) : '—'}</span>
                 <ChevronRight className="size-5 shrink-0 text-muted" />
               </Link>
             </li>

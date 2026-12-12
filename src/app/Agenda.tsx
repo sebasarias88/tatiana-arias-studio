@@ -50,17 +50,19 @@ export function Agenda() {
           Bloquear tiempo
         </Button>
       </header>
-      <Segmented
-        label="Vista"
-        value={mode}
-        onChange={setModeSaved}
-        options={[
-          { value: 'list', label: 'Lista' },
-          { value: 'day', label: 'Día' },
-          { value: 'week', label: 'Semana' },
-          { value: 'month', label: 'Mes' },
-        ]}
-      />
+      <div className="lg:max-w-md">
+        <Segmented
+          label="Vista"
+          value={mode}
+          onChange={setModeSaved}
+          options={[
+            { value: 'list', label: 'Lista' },
+            { value: 'day', label: 'Día' },
+            { value: 'week', label: 'Semana' },
+            { value: 'month', label: 'Mes' },
+          ]}
+        />
+      </div>
       {mode !== 'list' && (
         <div className="flex items-center justify-between gap-2">
           <IconButton label="Anterior" onClick={() => step(-1)}>

@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
-import { CalendarDays, Home, Menu, Plus, Users, Wallet, WifiOff } from 'lucide-react'
+import { CalendarDays, ExternalLink, Home, Menu, Plus, Users, Wallet, WifiOff } from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { cx, Spinner } from '@/components/ui'
 import { useAuth, useBootstrap } from '@/lib/queries'
@@ -79,9 +79,12 @@ function SignedIn() {
           <button type="button" onClick={() => setPreset({})} className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-wine font-semibold text-white hover:bg-wine-dark">
             <Plus className="size-5" /> Nueva cita
           </button>
+          <a href="/" target="_blank" rel="noopener" className="mt-auto flex h-11 items-center gap-3 rounded-full px-4 text-sm font-medium text-muted hover:bg-blush/60 hover:text-ink">
+            <ExternalLink className="size-4" /> Ver mi página
+          </a>
         </aside>
 
-        <main className="mx-auto w-full max-w-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32 md:px-8 md:pt-8 md:pb-12">
+        <main className="mx-auto w-full max-w-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32 md:px-8 md:pt-8 md:pb-12 lg:max-w-6xl lg:px-12 lg:pt-10">
           <Outlet />
         </main>
 
