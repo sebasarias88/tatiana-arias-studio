@@ -1,4 +1,5 @@
 import { formatPhone, normalizePhone, searchKey } from '../shared/phone'
+import { parseCoords } from '../shared/maps'
 import { defaultSettings, settingKeys } from '../shared/settings'
 import { addDays, daysBetween, isValidDay, localDay, toIso, todayLocal } from '../shared/time'
 import type { AppointmentStatus, Bootstrap, ClientDetail, ClientListItem, ExpenseCategory, MoneySummary, Owner, PaymentMethod, Settings, TodayData } from '../shared/types'
@@ -54,6 +55,9 @@ route('PUT', 'settings/(\\w+)', async ({ request, env, params }) => {
     const maps = str(next.mapsUrl, 500)
     next.mapsUrl = maps && /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//.test(maps) ? maps : null
     if (maps && !next.mapsUrl) fail(400, 'El link del mapa debe ser de Google Maps (Compartir → Copiar enlace)')
+    const rawCoords = str(next.coords, 80)
+    next.coords = parseCoords(rawCoords)
+    if (rawCoords && !next.coords) fail(400, 'Las coordenadas no son válidas. Deben verse así: 4.5440001, -75.6914083')
   }
   if (key === 'payments') {
     const types = ['nequi', 'daviplata', 'bancolombia', 'llave', 'bank', 'other']

@@ -203,6 +203,8 @@ export interface BusinessSettings {
   directions: string | null
   /** Optional Google Maps link to her exact pin (overrides the address for "Cómo llegar"). */
   mapsUrl: string | null
+  /** Exact pin "lat,lng" (from a long-press in Google Maps). Wins over the address for the map. */
+  coords: string | null
   googleReviewUrl: string | null
 }
 

@@ -11,7 +11,7 @@ import { Button, cx, ErrorBox, Field, Skeleton, TextArea, TextInput } from '@/co
 import { downloadIcs } from './ics'
 import { photoSrcSet, photoUrl } from '@shared/media'
 import { observeSections, track } from './track'
-import { HoursCard, Hero, LocationSection, ServicesSection } from './sections'
+import { Hero, ServicesSection, VisitSection } from './sections'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { PaymentAccounts } from './PaymentAccounts'
 import { Turnstile } from './Turnstile'
@@ -67,19 +67,16 @@ export function Home() {
           </div>
         </section>
 
-        {c && (
-          <section data-track="horario" className="grid gap-6 md:grid-cols-2">
-            <HoursCard catalog={c} />
-            {c.policies && (
-              <div className="rounded-card bg-blush/70 p-6">
-                <h2 className="font-display text-3xl font-semibold">Antes de tu cita</h2>
-                <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line">{c.policies}</p>
-              </div>
-            )}
+        {c && <VisitSection catalog={c} />}
+
+        {c?.policies && (
+          <section aria-labelledby="policies-title" className="rounded-card bg-blush/70 p-6 md:p-8">
+            <h2 id="policies-title" className="font-display text-3xl font-semibold">
+              Antes de tu cita
+            </h2>
+            <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line md:text-base">{c.policies}</p>
           </section>
         )}
-
-        {c && <LocationSection catalog={c} />}
       </main>
 
       <footer className="border-t border-nude/70 px-6 py-8 text-center text-sm text-muted">

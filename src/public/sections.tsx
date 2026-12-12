@@ -1,6 +1,5 @@
-import { Brush, CalendarPlus, Clock, Eraser, Eye, Gem, Hand, Layers, MapPin, MessageCircle, Navigation, PenTool, Plus, Sparkles, type LucideIcon } from 'lucide-react'
+import { CalendarPlus, Clock, Hand, MapPin, MessageCircle, Navigation, Sparkles } from 'lucide-react'
 import { googleDirectionsUrl, mapEmbedUrl, mapQuery, wazeUrl } from '@shared/maps'
-import { searchKey } from '@shared/phone'
 import { useMemo, useState } from 'react'
 import { formatDuration, formatMoney } from '@shared/format'
 import { holidayName } from '@shared/holidays'
@@ -125,46 +124,6 @@ function todayStatus(hours: WorkingRange[]) {
   return { open: false, text: 'Reserva en línea las 24 horas' }
 }
 
-export function HoursCard({ catalog: c }: { catalog: PublicCatalog }) {
-  const groups = useMemo(() => groupDays(c.hours), [c.hours])
-  return (
-    <div className="rounded-card bg-surface p-6 ring-1 ring-nude/60">
-      <h2 className="font-display text-3xl font-semibold">Horario</h2>
-      <ul className="mt-5 flex flex-col gap-4">
-        {groups.map(g => (
-          <li key={g.label} className="flex flex-col gap-2">
-            <span className="text-sm font-semibold first-letter:uppercase">{g.label}</span>
-            {g.ranges.length ? (
-              <span className="flex flex-wrap gap-2">
-                {g.ranges.map(r => (
-                  <span key={r.id} className="rounded-full bg-blush px-3 py-1 text-sm font-medium text-wine tabular-nums">
-                    {shortRange(r)}
-                  </span>
-                ))}
-              </span>
-            ) : (
-              <span className="text-sm text-muted">Cerrado</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {mapQuery(c.business) ? (
-        <a href="#ubicacion" className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm font-medium text-wine">
-          <MapPin className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {c.business.address}, {c.business.city} · <span className="underline">Ver mapa</span>
-          </span>
-        </a>
-      ) : (
-        <p className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm text-muted">
-          <MapPin className="mt-0.5 size-4 shrink-0" />
-          {c.business.city}
-        </p>
-      )}
-    </div>
-  )
-}
-
 // ---------------------------------------------------------------- services
 
 export function ServicesSection({ catalog: c, loading, onBook }: { catalog: PublicCatalog | undefined; loading: boolean; onBook: (serviceId: string | null) => void }) {
@@ -173,7 +132,6 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
   const mainCats = c ? c.categories.filter(cat => c.services.some(s => s.categoryId === cat.id && s.kind === 'service')) : []
   const active = tab ?? mainCats[0]?.id ?? null
   const list = c ? c.services.filter(s => s.categoryId === active && s.kind === 'service') : []
-  const addons = c ? c.services.filter(s => s.kind === 'addon') : []
   const photoOf = (id: string) => c?.gallery.find(g => g.serviceId === id) ?? null
 
   return (
@@ -229,52 +187,10 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
               )
             })}
           </ul>
-          {addons.length > 0 && <AddonsCard addons={addons} />}
           <ServiceSheet catalog={c} service={detail} onClose={() => setDetail(null)} onBook={id => (setDetail(null), onBook(id))} />
         </>
       )}
     </section>
-  )
-}
-
-// ---------------------------------------------------------------- add-ons
-
-/** Icon by name, so add-ons Tatiana creates later also get a fitting one. */
-const addonIcons: [RegExp, LucideIcon][] = [
-  [/retir/, Eraser],
-  [/frances|french/, PenTool],
-  [/decor|disen|mano alzada/, Brush],
-  [/cristal|piedra|aplicac|strass/, Gem],
-  [/gato|cat ?eye/, Eye],
-  [/croma|reflect|espejo|chrome/, Sparkles],
-  [/relieve|3d/, Layers],
-]
-const addonIcon = (name: string) => addonIcons.find(([re]) => re.test(searchKey(name)))?.[1] ?? Plus
-
-function AddonsCard({ addons }: { addons: Service[] }) {
-  return (
-    <div className="mt-8 rounded-card bg-blush/60 p-5 md:p-6">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h3 className="font-display text-2xl font-semibold md:text-3xl">Adicionales</h3>
-          <p className="mt-0.5 text-sm text-muted">Súmalos a cualquier servicio. Los eliges al reservar.</p>
-        </div>
-      </div>
-      <ul className="mt-4 grid overflow-hidden rounded-2xl bg-surface ring-1 ring-nude/50 md:grid-cols-2">
-        {addons.map(a => {
-          const Icon = addonIcon(a.name)
-          return (
-            <li key={a.id} className="flex items-center gap-3 border-b border-nude/50 px-3.5 py-3 last:border-0 md:[&:nth-last-child(2):nth-child(odd)]:border-0 md:odd:border-r">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blush text-wine" aria-hidden>
-                <Icon className="size-[18px]" strokeWidth={1.75} />
-              </span>
-              <span className="min-w-0 flex-1 text-[15px] leading-snug font-medium">{a.name}</span>
-              <span className={cx('shrink-0 text-right text-sm tabular-nums', a.price == null ? 'text-muted' : 'font-semibold text-wine')}>{a.price == null ? 'Consultar' : `+ ${formatMoney(a.price)}`}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
   )
 }
 
@@ -317,61 +233,94 @@ function ServiceSheet({ catalog: c, service, onClose, onBook }: { catalog: Publi
   )
 }
 
-// ---------------------------------------------------------------- location
+// ---------------------------------------------------------------- visit (map + hours)
 
-const linkBase = 'inline-flex h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine'
+const linkBase = 'inline-flex h-12 items-center justify-center gap-2 rounded-full px-3 text-[15px] whitespace-nowrap sm:px-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine'
 
-/** Map + "how to get there". Only shown once the studio has a street address. */
-export function LocationSection({ catalog: c }: { catalog: PublicCatalog }) {
-  const query = mapQuery(c.business)
+/** One place for "where and when": map, address, how to get there and opening hours. */
+export function VisitSection({ catalog: c }: { catalog: PublicCatalog }) {
+  const b = c.business
+  const query = mapQuery(b)
+  const groups = useMemo(() => groupDays(c.hours), [c.hours])
   const [loaded, setLoaded] = useState(false)
   // On phones a map inside the page traps the scroll: it only moves after a tap.
   const [interactive, setInteractive] = useState(false)
-  if (!query) return null
-  const b = c.business
+
   return (
-    <section id="ubicacion" aria-labelledby="location-title" data-track="ubicacion" className="grid scroll-mt-6 gap-6 md:grid-cols-[1.35fr_1fr] md:items-center">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-blush ring-1 ring-nude/60 md:aspect-[5/4]">
-        {!loaded && <div className="absolute inset-0 bg-blush motion-safe:animate-pulse" aria-hidden />}
-        <iframe
-          title={`Mapa: ubicación de ${b.name}`}
-          src={mapEmbedUrl(query)}
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          onLoad={() => setLoaded(true)}
-          className="absolute inset-0 size-full border-0"
-        />
-        {!interactive && (
-          <button type="button" onClick={() => setInteractive(true)} className="absolute inset-0 flex items-end justify-center pb-4 md:hidden" aria-label="Activar el mapa para moverlo">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3.5 py-2 text-xs font-semibold shadow-sm ring-1 ring-nude/60">
-              <Hand className="size-3.5" /> Toca para mover el mapa
-            </span>
-          </button>
+    <section id="ubicacion" aria-labelledby="visit-title" data-track="horario" className="scroll-mt-6">
+      <h2 id="visit-title" className="font-display text-4xl font-semibold">
+        Visítame
+      </h2>
+      <div className={cx('mt-5 grid gap-4 md:gap-6', query && 'md:grid-cols-[1.3fr_1fr]')}>
+        {query && (
+          <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-blush ring-1 ring-nude/60 md:aspect-auto md:min-h-[26rem]" data-track="ubicacion">
+            {!loaded && <div className="absolute inset-0 bg-blush motion-safe:animate-pulse" aria-hidden />}
+            <iframe
+              title={`Mapa: ubicación de ${b.name}`}
+              src={mapEmbedUrl(query)}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              onLoad={() => setLoaded(true)}
+              className="absolute inset-0 size-full border-0"
+            />
+            {!interactive && (
+              <button type="button" onClick={() => setInteractive(true)} className="absolute inset-0 flex items-end justify-center pb-4 md:hidden" aria-label="Activar el mapa para moverlo">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3.5 py-2 text-xs font-semibold shadow-sm ring-1 ring-nude/60">
+                  <Hand className="size-3.5" /> Toca para mover el mapa
+                </span>
+              </button>
+            )}
+          </div>
         )}
-      </div>
-      <div>
-        <h2 id="location-title" className="font-display text-4xl font-semibold">
-          Cómo llegar
-        </h2>
-        <p className="mt-4 flex items-start gap-2 text-lg leading-snug font-semibold">
-          <MapPin className="mt-1 size-5 shrink-0 text-wine" />
-          <span>
-            {b.address}
-            <span className="block text-base font-normal text-muted">{b.city}</span>
-          </span>
-        </p>
-        {b.directions && <p className="mt-4 rounded-2xl bg-blush/70 px-4 py-3 text-[15px] leading-relaxed">{b.directions}</p>}
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <a href={googleDirectionsUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'google')} className={cx(linkBase, 'bg-wine text-white hover:bg-wine-dark')}>
-            <Navigation className="size-4" /> Google Maps
-          </a>
-          <a href={wazeUrl(query)} target="_blank" rel="noopener" onClick={() => track('directions', 'waze')} className={cx(linkBase, 'bg-surface text-ink ring-1 ring-nude hover:bg-blush/60')}>
-            <Navigation className="size-4" /> Waze
+
+        <div className="flex flex-col rounded-card bg-surface p-5 ring-1 ring-nude/60 md:p-6">
+          <p className="flex items-start gap-2.5 text-lg leading-snug font-semibold">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-wine" />
+            <span>
+              {b.address?.trim() || b.name}
+              <span className="block text-[15px] font-normal text-muted">{b.city}</span>
+            </span>
+          </p>
+          {b.directions && <p className="mt-3 rounded-2xl bg-blush/70 px-4 py-3 text-[15px] leading-relaxed">{b.directions}</p>}
+          {query && (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <a href={googleDirectionsUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'google')} className={cx(linkBase, 'bg-wine text-white hover:bg-wine-dark')}>
+                <Navigation className="size-4" /> Google Maps
+              </a>
+              <a href={wazeUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'waze')} className={cx(linkBase, 'bg-surface text-ink ring-1 ring-nude hover:bg-blush/60')}>
+                <Navigation className="size-4" /> Waze
+              </a>
+            </div>
+          )}
+
+          <div className="mt-5 border-t border-nude/60 pt-5">
+            <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted uppercase">
+              <Clock className="size-4" /> Horario
+            </h3>
+            <ul className="mt-3 flex flex-col gap-3">
+              {groups.map(g => (
+                <li key={g.label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                  <span className="text-[15px] font-semibold first-letter:uppercase">{g.label}</span>
+                  {g.ranges.length ? (
+                    <span className="flex flex-wrap gap-1.5">
+                      {g.ranges.map(r => (
+                        <span key={r.id} className="rounded-full bg-blush px-3 py-1 text-sm font-medium text-wine tabular-nums">
+                          {shortRange(r)}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-muted">Cerrado</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-wine md:mt-auto md:pt-5">
+            <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
           </a>
         </div>
-        <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine">
-          <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
-        </a>
       </div>
     </section>
   )
