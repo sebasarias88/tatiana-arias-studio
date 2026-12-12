@@ -1,4 +1,4 @@
-import { normalizePhone, searchKey } from '../shared/phone'
+import { formatPhone, normalizePhone, searchKey } from '../shared/phone'
 import { defaultSettings, settingKeys } from '../shared/settings'
 import { addDays, daysBetween, isValidDay, localDay, toIso, todayLocal } from '../shared/time'
 import type { AppointmentStatus, Bootstrap, ClientDetail, ClientListItem, ExpenseCategory, MoneySummary, Owner, PaymentMethod, Settings, TodayData } from '../shared/types'
@@ -454,6 +454,30 @@ route('POST', 'clients', async ({ request, env }) => {
   return json(client)
 })
 
+/** Groups of clients that look like the same person (same name, or same first + last name). */
+route('GET', 'clients/duplicates', async ({ env }) => {
+  const all = await clientRows(env.DB)
+  const parent = new Map<string, string>()
+  const find = (x: string): string => (parent.get(x) === x ? x : find(parent.get(x)!))
+  const union = (a: string, b: string) => parent.set(find(a), find(b))
+  all.forEach(c => parent.set(c.id, c.id))
+  const byKey = new Map<string, string>()
+  for (const c of all) {
+    const words = searchKey(c.name).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(Boolean)
+    const keys = [words.join(' ')]
+    if (words.length >= 2) keys.push(`${words[0]}|${words[words.length - 1]}`, `${words[0]} ${words[1]}|first-two`)
+    for (const k of keys) {
+      if (!k) continue
+      const other = byKey.get(k)
+      if (other) union(c.id, other)
+      else byKey.set(k, c.id)
+    }
+  }
+  const groups = new Map<string, ClientListItem[]>()
+  for (const c of all) groups.set(find(c.id), [...(groups.get(find(c.id)) ?? []), c])
+  return json([...groups.values()].filter(g => g.length > 1).map(g => g.sort((a, b) => b.visits - a.visits || a.createdAt.localeCompare(b.createdAt))))
+})
+
 route('GET', 'clients/([\\w-]+)', async ({ env, params }) => {
   const [client] = await clientRows(env.DB, 'c.id = ?', [params[0]])
   if (!client) fail(404, 'Clienta no encontrada')
@@ -488,6 +512,68 @@ route('PATCH', 'clients/([\\w-]+)', async ({ request, env, params }) => {
   await env.DB.prepare(`UPDATE clients SET ${Object.keys(f).map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
     .bind(...Object.values(f), params[0])
     .run()
+  return json({ ok: true })
+})
+
+/** Ids of the client's appointments + the photo keys that may need deleting from storage. */
+async function clientFootprint(db: D1Database, clientId: string) {
+  const [appts, photos] = await Promise.all([
+    db.prepare('SELECT id FROM appointments WHERE client_id = ?').bind(clientId).all<{ id: string }>(),
+    db.prepare('SELECT DISTINCT r2_key FROM appointment_photos WHERE client_id = ? OR appointment_id IN (SELECT id FROM appointments WHERE client_id = ?)').bind(clientId, clientId).all<{ r2_key: string }>(),
+  ])
+  return { appointmentIds: appts.results.map(r => r.id), photoKeys: photos.results.map(r => r.r2_key) }
+}
+
+/*
+ * Deletes a client with her appointments and photos. Payments are kept (money history stays right)
+ * but no longer point to her. Refused while she has upcoming appointments.
+ */
+route('DELETE', 'clients/([\\w-]+)', async ({ env, params }) => {
+  const id = params[0]
+  const row = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(id).first<{ name: string }>()
+  if (!row) fail(404, 'Clienta no encontrada')
+  const upcoming = await env.DB.prepare("SELECT COUNT(*) AS n FROM appointments WHERE client_id = ? AND status IN ('pending','confirmed','arrived') AND ends_at > ?").bind(id, now()).first<{ n: number }>()
+  if (upcoming?.n) fail(409, `${row!.name} tiene ${upcoming.n === 1 ? 'una cita próxima' : `${upcoming.n} citas próximas`}. ${upcoming.n === 1 ? 'Cancélala' : 'Cancélalas'} primero.`)
+  const { photoKeys } = await clientFootprint(env.DB, id)
+  const inAppts = 'SELECT id FROM appointments WHERE client_id = ?'
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE payments SET client_id = NULL, appointment_id = NULL WHERE client_id = ? OR appointment_id IN (${inAppts})`).bind(id, id),
+    env.DB.prepare(`DELETE FROM message_log WHERE client_id = ? OR appointment_id IN (${inAppts})`).bind(id, id),
+    env.DB.prepare(`DELETE FROM appointment_photos WHERE client_id = ? OR appointment_id IN (${inAppts})`).bind(id, id),
+    env.DB.prepare(`DELETE FROM appointment_services WHERE appointment_id IN (${inAppts})`).bind(id),
+    env.DB.prepare('DELETE FROM appointments WHERE client_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(id),
+  ])
+  for (const k of photoKeys) await deleteIfUnused(env, k)
+  return json({ ok: true })
+})
+
+/**
+ * Merges `sourceId` into this client: appointments, payments, photos and message history move over,
+ * missing data is filled in, and the duplicate is deleted. The other number is kept in the notes.
+ */
+route('POST', 'clients/([\\w-]+)/merge', async ({ request, env, params }) => {
+  const targetId = params[0]
+  const { sourceId } = await readBody<{ sourceId: string }>(request)
+  if (!sourceId || sourceId === targetId) fail(400, 'Elige otra clienta para unir')
+  const [target, source] = await Promise.all([
+    env.DB.prepare('SELECT * FROM clients WHERE id = ?').bind(targetId).first<Record<string, unknown>>(),
+    env.DB.prepare('SELECT * FROM clients WHERE id = ?').bind(String(sourceId)).first<Record<string, unknown>>(),
+  ])
+  if (!target || !source) fail(404, 'Clienta no encontrada')
+  const t = toClient(target!)
+  const src = toClient(source!)
+  const notes = [t.notes, src.notes, src.phone !== t.phone ? `Otro número: ${formatPhone(src.phone)}` : null].filter(Boolean).join('\n').slice(0, 2000) || null
+  const tags = JSON.stringify([...new Set([...t.tags, ...src.tags])].slice(0, 10))
+  const rule = t.depositRule !== 'inherit' ? t.depositRule : src.depositRule
+  await env.DB.batch([
+    env.DB.prepare('UPDATE appointments SET client_id = ? WHERE client_id = ?').bind(targetId, src.id),
+    env.DB.prepare('UPDATE payments SET client_id = ? WHERE client_id = ?').bind(targetId, src.id),
+    env.DB.prepare('UPDATE message_log SET client_id = ? WHERE client_id = ?').bind(targetId, src.id),
+    env.DB.prepare('UPDATE appointment_photos SET client_id = ? WHERE client_id = ?').bind(targetId, src.id),
+    env.DB.prepare('UPDATE clients SET notes = ?, tags = ?, birthday = ?, deposit_rule = ?, updated_at = ? WHERE id = ?').bind(notes, tags, t.birthday ?? src.birthday, rule, now(), targetId),
+    env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(src.id),
+  ])
   return json({ ok: true })
 })
 

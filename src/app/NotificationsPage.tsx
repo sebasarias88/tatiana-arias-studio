@@ -45,6 +45,7 @@ export function NotificationsPage() {
   const boot = useBootstrap()
   const save = useSaveSetting('notifications')
   const [busy, setBusy] = useState(false)
+  const [savingKey, setSavingKey] = useState<keyof NotificationSettings | null>(null)
   const test = useAction(() => api<{ sent: number }>('admin/push/test', { body: {} }), { success: 'Enviada: debería sonar en unos segundos', invalidate: [] })
 
   async function run(fn: () => Promise<void>, ok: string) {
@@ -122,9 +123,12 @@ export function NotificationsPage() {
               <Toggle
                 key={k}
                 checked={prefs[k]}
-                loading={save.isPending && save.variables && k in save.variables}
+                loading={save.isPending && savingKey === k}
                 disabled={save.isPending}
-                onChange={v => save.mutate({ ...prefs, [k]: v })}
+                onChange={v => {
+                  setSavingKey(k)
+                  save.mutate({ ...prefs, [k]: v })
+                }}
                 label={labels[k].label}
                 description={labels[k].hint}
               />
