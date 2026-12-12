@@ -1,31 +1,43 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  // Tatiana Arias Estudio: public booking page (/) + Tatiana's app (/app). Data in D1.
-  "name": "tatiana-arias-studio",
-  "main": "worker/index.ts",
-  "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
-  "assets": {
-    // Single-page app: unknown paths load index.html.
-    "not_found_handling": "single-page-application",
-    // Only /api/* reaches the Worker; everything else is a free static asset.
-    "run_worker_first": ["/api/*", "/media/*"],
-  },
-  // After `pnpm wrangler d1 create tatiana-arias-studio`, paste the id it prints here.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "tatiana-arias-studio",
-      "database_id": "PEGAR-AQUI-EL-ID-DE-D1",
-      "migrations_dir": "migrations",
-    },
-  ],
-  // Photos (gallery, results of each appointment). Workers KV: free and no card needed.
-  // After `pnpm wrangler kv namespace create MEDIA_KV`, paste the id it prints here.
-  "kv_namespaces": [{ "binding": "MEDIA_KV", "id": "PEGAR-AQUI-EL-ID-DE-KV" }],
-  // Optional, only if the account adds a payment method and enables R2:
-  // "r2_buckets": [{ "binding": "MEDIA_R2", "bucket_name": "tatiana-arias-media" }],
-  // Phase 3: morning summary (7:00 a. m. Colombia = 12:00 UTC), evening reminder (6:00 p. m. = 23:00 UTC), unconfirmed check.
-  // "triggers": { "crons": ["0 12 * * *", "0 23 * * *", "0 */2 * * *"] },
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Tatiana Arias Estudio: public booking page (/) + Tatiana's app (/app). Data in D1.
+	"name": "tatiana-arias-studio",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"observability": {
+		"enabled": true
+	},
+	"assets": {
+		// Single-page app: unknown paths load index.html.
+		"not_found_handling": "single-page-application",
+		// Only /api/* reaches the Worker; everything else is a free static asset.
+		"run_worker_first": [
+			"/api/*",
+			"/media/*"
+		],
+	},
+	// D1 database in Tatiana's Cloudflare account.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "tatiana-arias-studio",
+			"database_id": "efc427d1-9dc6-43fa-a39d-cba85c277af2",
+			"migrations_dir": "migrations",
+		},
+	],
+	// Photos (gallery, results of each appointment). Workers KV: free and no card needed.
+	// KV namespace in Tatiana's Cloudflare account.
+	"kv_namespaces": [
+		{
+			"binding": "MEDIA_KV",
+			"id": "66ff7939fe6c4df78125aea5406b7f0f"
+		}
+	],
+	// Optional, only if the account adds a payment method and enables R2:
+	// "r2_buckets": [{ "binding": "MEDIA_R2", "bucket_name": "tatiana-arias-media" }],
+	// Phase 3: morning summary (7:00 a. m. Colombia = 12:00 UTC), evening reminder (6:00 p. m. = 23:00 UTC), unconfirmed check.
+	// "triggers": { "crons": ["0 12 * * *", "0 23 * * *", "0 */2 * * *"] },
 }
