@@ -11,7 +11,7 @@ import { SubPage } from './More'
 
 const sourceLabel: Record<string, string> = { instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google', facebook: 'Facebook', tiktok: 'TikTok', direct: 'Link directo', other: 'Otro' }
 const deviceLabel: Record<string, string> = { mobile: 'Celular', tablet: 'Tablet', desktop: 'Computador' }
-const sectionLabel: Record<string, string> = { trabajos: 'Mis trabajos (galería)', servicios: 'Servicios y precios', estudio: 'Mi estudio', horario: 'Horario y políticas', ubicacion: 'Mapa (cómo llegar)' }
+const sectionLabel: Record<string, string> = { trabajos: 'Mis trabajos (galería)', servicios: 'Servicios y precios', estudio: 'Mi estudio', horario: 'Visítame (horario y dirección)' }
 
 function Bars({ rows, labels, total }: { rows: CountRow[]; labels?: Record<string, string>; total?: number }) {
   const max = Math.max(1, total ?? 0, ...rows.map(r => r.n))
