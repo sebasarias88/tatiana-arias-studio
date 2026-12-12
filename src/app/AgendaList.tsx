@@ -127,7 +127,7 @@ export function AgendaList({ onOpen }: { onOpen: (id: string) => void }) {
                   {total > 0 && ` · ${formatMoney(total)}`}
                 </span>
               </div>
-              <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {items.map(a => (
                   <li key={a.id}>
                     <ListCard a={a} onOpen={onOpen} />
