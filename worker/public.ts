@@ -1,6 +1,7 @@
 import { normalizePhone, searchKey } from '../shared/phone'
 import { addDays, isValidDay, monthDays, todayLocal } from '../shared/time'
 import type { PublicAppointment, PublicCatalog } from '../shared/types'
+import { toGalleryItem } from './admin'
 import { createAppointment, loadCatalog, loadHours, loadScheduleContext, loadSettings, resolveServices, slotsForDays, totalDuration } from './data'
 import type { Env } from './env'
 import { isSameOrigin, json } from './http'
@@ -61,7 +62,12 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
   if (method !== 'GET' && !isSameOrigin(request)) fail(403, 'Origen no permitido')
 
   if (path === 'catalog' && method === 'GET') {
-    const [settings, catalog, hours] = await Promise.all([loadSettings(env.DB), loadCatalog(env.DB), loadHours(env.DB)])
+    const [settings, catalog, hours, gallery] = await Promise.all([
+      loadSettings(env.DB),
+      loadCatalog(env.DB),
+      loadHours(env.DB),
+      env.DB.prepare('SELECT * FROM gallery WHERE visible = 1 ORDER BY sort, created_at LIMIT 60').all<Record<string, unknown>>(),
+    ])
     const services = catalog.services.filter(s => s.active && s.bookableOnline)
     const usedCategories = new Set(services.map(s => s.categoryId))
     const data: PublicCatalog = {
@@ -72,6 +78,7 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
       categories: catalog.categories.filter(c => c.active && usedCategories.has(c.id)),
       services,
       hours,
+      gallery: gallery.results.map(toGalleryItem).map(g => ({ ...g, serviceId: g.serviceId && services.some(s => s.id === g.serviceId) ? g.serviceId : null })),
       turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
     }
     return cacheable(data, 60)

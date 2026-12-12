@@ -8,6 +8,7 @@ import type { PublicAppointment } from '@shared/types'
 import { api, errorMessage } from '@/lib/api'
 import { Button, cx, ErrorBox, Skeleton } from '@/components/ui'
 import { downloadIcs } from './ics'
+import { track } from './track'
 
 const statusText: Record<PublicAppointment['status'], { label: string; tone: string }> = {
   pending: { label: 'Por confirmar', tone: 'bg-sand/35' },
@@ -27,6 +28,7 @@ export function AppointmentPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    track('page_view')
     // Private page: keep it out of search engines.
     const m = document.createElement('meta')
     m.name = 'robots'

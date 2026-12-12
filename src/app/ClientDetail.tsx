@@ -10,6 +10,8 @@ import { useAction, useBootstrap, useClient } from '@/lib/queries'
 import { WhatsAppButton } from '@/lib/whatsapp'
 import { Button, Card, ErrorBox, Field, Picker, SectionTitle, Sheet, Skeleton, SkeletonList, TextArea, TextInput } from '@/components/ui'
 import { AppointmentCard } from './AppointmentCard'
+import { photoUrl } from '@shared/media'
+import { Thumb } from '@/components/photos'
 import { AppointmentSheet } from './AppointmentSheet'
 import { useNewAppointment } from './AppShell'
 
@@ -114,6 +116,21 @@ export function ClientDetail() {
           </div>
         </section>
       )}
+      {c.photos.length > 0 && (
+        <section>
+          <SectionTitle>Sus diseños</SectionTitle>
+          <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1">
+            {c.photos.map(p => (
+              <li key={p.id} className="w-28 shrink-0 snap-start">
+                <button type="button" onClick={() => setOpenId(p.appointmentId)} className="block w-full" aria-label="Ver la cita de este diseño">
+                  <Thumb src={photoUrl(p.key, 'thumb')} alt={`Diseño de ${c.name}`} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section>
         <SectionTitle>Historial</SectionTitle>
         {past.length ? (
