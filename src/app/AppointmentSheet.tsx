@@ -279,6 +279,9 @@ function Reschedule({ a, done }: { a: AppointmentSummary; done: () => void }) {
   const [serviceIds, setServiceIds] = useState<string[]>(original)
   const [startsAt, setStartsAt] = useState<string | null>(null)
   const [force, setForce] = useState(false)
+  // One-off services typed in when booking stay as they are; only catalog services are edited here.
+  const customLines = a.services.filter(s => !s.serviceId)
+  const customMin = customLines.reduce((n, s) => n + s.durationMin, 0)
   const summary = servicesSummary(data?.services ?? [], serviceIds)
   const changedServices = serviceIds.join() !== original.join()
   const save = useAction(
@@ -293,16 +296,21 @@ function Reschedule({ a, done }: { a: AppointmentSummary; done: () => void }) {
       <section>
         <h3 className="mb-2 font-semibold">Servicios</h3>
         <ServiceChips selected={serviceIds} onChange={setServiceIds} />
+        {customLines.length > 0 && (
+          <p className="mt-3 rounded-2xl bg-blush/50 px-4 py-3 text-sm">
+            También: <strong>{customLines.map(s => s.name).join(', ')}</strong> (servicio personalizado, se mantiene)
+          </p>
+        )}
       </section>
       <section>
         <h3 className="mb-2 font-semibold">Nuevo día y hora</h3>
-        <DayTimePicker serviceIds={summary.hasMain ? serviceIds : []} value={startsAt} onChange={setStartsAt} excludeId={a.id} force={force} onForce={setForce} />
+        <DayTimePicker serviceIds={summary.hasMain ? serviceIds : []} extraMin={customMin} value={startsAt} onChange={setStartsAt} excludeId={a.id} force={force} onForce={setForce} />
       </section>
       <div className="flex gap-2">
         <Button variant="ghost" onClick={done}>
           Volver
         </Button>
-        <Button className="flex-1" disabled={!summary.hasMain || (!startsAt && !changedServices)} loading={save.isPending} onClick={() => save.mutate(undefined)}>
+        <Button className="flex-1" disabled={(!summary.hasMain && !customLines.length) || (!startsAt && !changedServices)} loading={save.isPending} onClick={() => save.mutate(undefined)}>
           Guardar cambios
         </Button>
       </div>

@@ -2,7 +2,7 @@ import { formatPhone, normalizePhone, searchKey } from '../shared/phone'
 import { parseCoords } from '../shared/maps'
 import { defaultSettings, settingKeys } from '../shared/settings'
 import { addDays, daysBetween, isValidDay, localDay, toIso, todayLocal } from '../shared/time'
-import type { AppointmentStatus, Bootstrap, ClientDetail, ClientListItem, ExpenseCategory, MoneySummary, Owner, PaymentMethod, Settings, TodayData } from '../shared/types'
+import type { AppointmentStatus, Bootstrap, CustomServiceInput, OtherIncomeCategory, Service, ClientDetail, ClientListItem, ExpenseCategory, MoneySummary, Owner, PaymentMethod, Settings, TodayData } from '../shared/types'
 import { createAppointment, loadCatalog, loadHolidayOverrides, loadHours, loadScheduleContext, loadSettings, resolveServices, saveSetting, slotsForDays, totalDuration, totalPrice } from './data'
 import type { Env } from './env'
 import { json } from './http'
@@ -226,14 +226,58 @@ route('GET', 'calendar', async ({ env, url }) => {
 
 route('GET', 'slots', async ({ env, url }) => {
   const day = dayParam(url, 'day')
-  const services = await resolveServices(env.DB, (url.searchParams.get('services') ?? '').split(',').filter(Boolean))
+  // extra = minutes of one-off (custom) services, which have no catalog id.
+  const extra = Math.min(600, Math.max(0, Number(url.searchParams.get('extra')) || 0))
+  const ids = (url.searchParams.get('services') ?? '').split(',').filter(Boolean)
+  const services = ids.length || !extra ? await resolveServices(env.DB, ids) : []
   const ctx = await loadScheduleContext(env.DB)
-  const duration = totalDuration(services)
+  const duration = totalDuration(services) + extra
   const slots = await slotsForDays(env.DB, ctx, [day], duration, { ignoreNotice: true, excludeAppointmentId: url.searchParams.get('exclude') ?? undefined })
   return json({ day, durationMin: duration, slots: slots[day] })
 })
 
 // ---------------------------------------------------------------- appointments
+
+/**
+ * One-off services typed in while booking. They become appointment lines with no catalog id,
+ * so they are charged and counted like any other service.
+ */
+function customServices(input: unknown): Service[] {
+  if (input == null) return []
+  if (!Array.isArray(input) || input.length > 3) fail(400, 'Máximo 3 servicios personalizados')
+  return (input as CustomServiceInput[]).map(c => {
+    const name = str(c?.name, 80)
+    const price = int(c?.price)
+    const durationMin = int(c?.durationMin)
+    if (!name || name.length < 2) fail(400, 'Escribe el nombre del servicio personalizado')
+    if (price == null || price < 0 || price > 10_000_000) fail(400, `Escribe el precio de “${name}”`)
+    if (durationMin == null || durationMin < 15 || durationMin > 600) fail(400, `Elige cuánto dura “${name}”`)
+    return {
+      id: null as unknown as string,
+      categoryId: '',
+      kind: 'service',
+      name: name!,
+      description: null,
+      price,
+      durationMin: durationMin!,
+      durationConfirmed: true,
+      retouchDays: null,
+      bookableOnline: false,
+      depositRule: 'inherit',
+      active: true,
+      sort: 0,
+    }
+  })
+}
+
+/** Catalog services (may be empty when there are custom ones) + custom services. */
+async function bookingServices(db: D1Database, ids: unknown, custom: unknown): Promise<Service[]> {
+  const extra = customServices(custom)
+  const list = Array.isArray(ids) ? ids : []
+  if (!list.length && extra.length) return extra
+  const catalog = await resolveServices(db, list)
+  return [...catalog.filter(s => s.kind === 'service'), ...extra, ...catalog.filter(s => s.kind === 'addon')]
+}
 
 const getAppointment = async (db: D1Database, id: string) => {
   const [a] = await loadAppointments(db, 'a.id = ?', [id])
@@ -248,11 +292,11 @@ route('GET', 'appointments/upcoming', async ({ env }) =>
 route('GET', 'appointments/([\\w-]+)', async ({ env, params }) => json(await getAppointment(env.DB, params[0])))
 
 route('POST', 'appointments', async ({ request, env }) => {
-  const b = await readBody<{ clientId: string; serviceIds: string[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean; complimentary: boolean }>(request)
+  const b = await readBody<{ clientId: string; serviceIds: string[]; customServices: CustomServiceInput[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean; complimentary: boolean }>(request)
   const client = await env.DB.prepare('SELECT id, deposit_rule FROM clients WHERE id = ?').bind(String(b.clientId)).first<{ id: string; deposit_rule: string }>()
   if (!client) fail(400, 'Elige o crea la clienta')
   const ctx = await loadScheduleContext(env.DB)
-  const services = await resolveServices(env.DB, b.serviceIds)
+  const services = await bookingServices(env.DB, b.serviceIds, b.customServices)
   const appointment = await createAppointment(env.DB, ctx, {
     clientId: client!.id,
     clientRule: client!.deposit_rule as 'inherit',
@@ -281,7 +325,9 @@ route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
   const ts = now()
   if (b.startsAt !== undefined || b.serviceIds !== undefined) {
     if (['completed', 'cancelled', 'no_show'].includes(current.status)) fail(400, 'Esta cita ya terminó; crea una nueva')
-    const services = b.serviceIds ? await resolveServices(env.DB, b.serviceIds) : null
+    // Custom (one-off) lines have no catalog id: they are kept when the catalog services change.
+    const keptCustom = current.services.filter(x => !x.serviceId).map(x => ({ name: x.name, price: x.price ?? 0, durationMin: x.durationMin }))
+    const services = b.serviceIds ? await bookingServices(env.DB, b.serviceIds, keptCustom) : null
     const duration = services ? totalDuration(services) : current.services.reduce((s, x) => s + x.durationMin, 0)
     const start = new Date(b.startsAt ?? current.startsAt)
     if (Number.isNaN(start.getTime())) fail(400, 'Hora no válida')
@@ -701,7 +747,7 @@ route('GET', 'money', async ({ env, url }) => {
   const span = daysBetween(from, to) + 1
   const pa = toIso(addDays(from, -span), 0)
 
-  const [payments, expenses, services, top, counts, prevPay, prevExp, gifts] = await Promise.all([
+  const [payments, expenses, services, top, counts, prevPay, prevExp, gifts, other, prevOther] = await Promise.all([
     env.DB.prepare('SELECT p.*, c.name AS client_name FROM payments p LEFT JOIN clients c ON c.id = p.client_id WHERE p.paid_at >= ? AND p.paid_at < ? ORDER BY p.paid_at DESC').bind(a, b).all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM expenses WHERE spent_at >= ? AND spent_at < ? ORDER BY spent_at DESC').bind(a, b).all<Record<string, unknown>>(),
     env.DB.prepare(
@@ -718,21 +764,26 @@ route('GET', 'money', async ({ env, url }) => {
     env.DB.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(expected_total), 0) AS value FROM appointments WHERE complimentary = 1 AND status = 'completed' AND starts_at >= ? AND starts_at < ?")
       .bind(a, b)
       .first<{ count: number; value: number }>(),
+    env.DB.prepare('SELECT * FROM other_income WHERE received_at >= ? AND received_at < ? ORDER BY received_at DESC').bind(a, b).all<Record<string, unknown>>(),
+    env.DB.prepare('SELECT COALESCE(SUM(amount), 0) AS total FROM other_income WHERE received_at >= ? AND received_at < ?').bind(pa, a).first<{ total: number }>(),
   ])
+  const otherTotal = other.results.reduce((s, r) => s + (r.amount as number), 0)
 
   const income = payments.results.reduce((s, p) => s + (p.amount as number), 0)
   const tips = payments.results.reduce((s, p) => s + (p.tip as number), 0)
   const spent = expenses.results.reduce((s, e) => s + (e.amount as number), 0)
   const byMethod: Record<string, number> = {}
   for (const p of payments.results) byMethod[p.method as string] = (byMethod[p.method as string] ?? 0) + (p.amount as number) + (p.tip as number)
+  for (const o of other.results) byMethod[o.method as string] = (byMethod[o.method as string] ?? 0) + (o.amount as number)
 
   const data: MoneySummary = {
     from,
     to,
     income,
     tips,
+    otherIncome: otherTotal,
     expenses: spent,
-    profit: income + tips - spent,
+    profit: income + tips + otherTotal - spent,
     byMethod,
     topServices: services.results,
     topClients: top.results,
@@ -752,7 +803,19 @@ route('GET', 'money', async ({ env, url }) => {
       paidAt: p.paid_at as string,
     })),
     expenseList: expenses.results.map(e => ({ id: e.id as string, category: e.category as ExpenseCategory, description: (e.description as string) ?? null, amount: e.amount as number, spentAt: e.spent_at as string })),
-    previous: { income: prevPay?.total ?? 0, expenses: prevExp?.total ?? 0, profit: (prevPay?.total ?? 0) - (prevExp?.total ?? 0) },
+    otherIncomeList: other.results.map(o => ({
+      id: o.id as string,
+      category: o.category as OtherIncomeCategory,
+      description: (o.description as string) ?? null,
+      amount: o.amount as number,
+      method: o.method as PaymentMethod,
+      receivedAt: o.received_at as string,
+    })),
+    previous: {
+      income: (prevPay?.total ?? 0) + (prevOther?.total ?? 0),
+      expenses: prevExp?.total ?? 0,
+      profit: (prevPay?.total ?? 0) + (prevOther?.total ?? 0) - (prevExp?.total ?? 0),
+    },
   }
   return json(data)
 })
@@ -768,6 +831,28 @@ route('POST', 'expenses', async ({ request, env }) => {
     .bind(id, b.category, str(b.description, 200), amount, toIso(day as string, 12 * 60), now())
     .run()
   return json({ id })
+})
+
+const OTHER_INCOME_CATEGORIES: OtherIncomeCategory[] = ['external_work', 'product_sale', 'class', 'other']
+
+/** Money from outside her appointments (e.g. a day's work in another place). */
+route('POST', 'other-income', async ({ request, env }) => {
+  const b = await readBody<{ category: OtherIncomeCategory; description: string; amount: number; method: PaymentMethod; day: string }>(request)
+  const amount = int(b.amount)
+  if (!amount || amount <= 0 || amount > 100_000_000) fail(400, 'Escribe cuánto recibiste')
+  if (!OTHER_INCOME_CATEGORIES.includes(b.category as OtherIncomeCategory)) fail(400, 'Elige de dónde viene el ingreso')
+  if (!METHODS.includes(b.method as PaymentMethod)) fail(400, 'Elige cómo te pagaron')
+  const day = isValidDay(b.day) ? b.day : todayLocal()
+  const id = uid()
+  await env.DB.prepare('INSERT INTO other_income (id, category, description, amount, method, received_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, b.category, str(b.description, 300), amount, b.method, toIso(day as string, 12 * 60), now())
+    .run()
+  return json({ id })
+})
+
+route('DELETE', 'other-income/([\\w-]+)', async ({ env, params }) => {
+  await env.DB.prepare('DELETE FROM other_income WHERE id = ?').bind(params[0]).run()
+  return json({ ok: true })
 })
 
 route('DELETE', 'expenses/([\\w-]+)', async ({ env, params }) => {
@@ -923,7 +1008,7 @@ route('POST', 'storage/cleanup', async ({ request, env }) => cleanup(request, en
 // ---------------------------------------------------------------- backup
 
 route('GET', 'backup', async ({ env }) => {
-  const tables = ['settings', 'working_hours', 'time_off', 'holiday_overrides', 'service_categories', 'services', 'gallery', 'clients', 'appointments', 'appointment_services', 'appointment_photos', 'payments', 'expenses', 'message_log']
+  const tables = ['settings', 'working_hours', 'time_off', 'holiday_overrides', 'service_categories', 'services', 'gallery', 'clients', 'appointments', 'appointment_services', 'appointment_photos', 'payments', 'expenses', 'other_income', 'supplies', 'supply_movements', 'waitlist', 'message_log']
   const out: Record<string, unknown[]> = {}
   for (const t of tables) out[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results
   return new Response(JSON.stringify({ exportedAt: now(), ...out }, null, 1), {

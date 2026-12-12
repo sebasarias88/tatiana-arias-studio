@@ -2,11 +2,11 @@ import { Plus, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { formatMoney, formatShortDate } from '@shared/format'
 import { addDays, monthDays, startOfWeek, todayLocal } from '@shared/time'
-import type { ExpenseCategory } from '@shared/types'
+import type { ExpenseCategory, OtherIncomeCategory, PaymentMethod } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useBootstrap, useMoney } from '@/lib/queries'
-import { Button, Card, cx, ErrorBox, Field, IconButton, MoneyInput, Picker, SectionTitle, Segmented, Sheet, Skeleton, Spinner, TextInput } from '@/components/ui'
-import { methodLabel } from './status'
+import { Button, Card, cx, ErrorBox, Field, IconButton, MoneyInput, Picker, SectionTitle, Segmented, Sheet, Skeleton, Spinner, TextArea, TextInput } from '@/components/ui'
+import { methodLabel, methodOptions } from './status'
 
 type Period = 'day' | 'week' | 'month' | 'year'
 
@@ -18,6 +18,13 @@ const expenseLabels: Record<ExpenseCategory, string> = {
   training: 'Capacitación',
   equipment: 'Equipos',
   other: 'Otros',
+}
+
+const otherIncomeLabels: Record<OtherIncomeCategory, string> = {
+  external_work: 'Trabajo en otro lugar',
+  product_sale: 'Venta de productos',
+  class: 'Clases o cursos',
+  other: 'Otro ingreso',
 }
 
 function periodRange(p: Period) {
@@ -39,6 +46,8 @@ export function Money() {
   const { data, isPending, isError, refetch, isFetching } = useMoney(range.from, range.to)
   const boot = useBootstrap()
   const [adding, setAdding] = useState(false)
+  const [addingIncome, setAddingIncome] = useState(false)
+  const removeIncome = useAction((id: string) => api(`admin/other-income/${id}`, { method: 'DELETE' }), { success: 'Ingreso borrado', invalidate: [['money']] })
   const removeExpense = useAction((id: string) => api(`admin/expenses/${id}`, { method: 'DELETE' }), { success: 'Gasto borrado', invalidate: [['money']] })
   const removePayment = useAction((id: string) => api(`admin/payments/${id}`, { method: 'DELETE' }), { success: 'Pago borrado' })
   const goal = boot.data?.settings.goals.monthlyIncome
@@ -47,9 +56,14 @@ export function Money() {
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-2">
         <h1 className="font-display text-4xl font-semibold">Dinero</h1>
-        <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-          Gasto
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setAddingIncome(true)}>
+            Ingreso
+          </Button>
+          <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+            Gasto
+          </Button>
+        </div>
       </header>
       <Segmented
         label="Periodo"
@@ -78,7 +92,12 @@ export function Money() {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <p>
                 <span className="block text-white/75">Ingresos</span>
-                <span className="text-lg font-semibold">{formatMoney(data.income + data.tips)}</span>
+                <span className="text-lg font-semibold">{formatMoney(data.income + data.tips + data.otherIncome)}</span>
+                {data.otherIncome > 0 && (
+                  <span className="block text-xs text-white/75">
+                    Citas {formatMoney(data.income + data.tips)} · Otros {formatMoney(data.otherIncome)}
+                  </span>
+                )}
               </p>
               <p>
                 <span className="block text-white/75">Gastos</span>
@@ -93,11 +112,11 @@ export function Money() {
               <p className="flex justify-between text-sm">
                 <span className="font-semibold">Meta del mes</span>
                 <span>
-                  {formatMoney(data.income + data.tips)} de {formatMoney(goal)}
+                  {formatMoney(data.income + data.tips + data.otherIncome)} de {formatMoney(goal)}
                 </span>
               </p>
               <div className="mt-2 h-3 overflow-hidden rounded-full bg-blush">
-                <div className="h-full rounded-full bg-wine" style={{ width: `${Math.min(100, ((data.income + data.tips) / goal) * 100)}%` }} />
+                <div className="h-full rounded-full bg-wine" style={{ width: `${Math.min(100, ((data.income + data.tips + data.otherIncome) / goal) * 100)}%` }} />
               </div>
             </Card>
           ) : null}
@@ -167,11 +186,15 @@ export function Money() {
 
           <section>
             <SectionTitle>Movimientos</SectionTitle>
-            {data.payments.length + data.expenseList.length === 0 ? (
+            {data.payments.length + data.expenseList.length + data.otherIncomeList.length === 0 ? (
               <p className="px-1 text-sm text-muted">Sin movimientos en este periodo.</p>
             ) : (
               <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
-                {[...data.payments.map(p => ({ type: 'in' as const, at: p.paidAt, p })), ...data.expenseList.map(e => ({ type: 'out' as const, at: e.spentAt, e }))]
+                {[
+                  ...data.payments.map(p => ({ type: 'in' as const, at: p.paidAt, p })),
+                  ...data.otherIncomeList.map(o => ({ type: 'other' as const, at: o.receivedAt, o })),
+                  ...data.expenseList.map(e => ({ type: 'out' as const, at: e.spentAt, e })),
+                ]
                   .sort((a, b) => b.at.localeCompare(a.at))
                   .map(row =>
                     row.type === 'in' ? (
@@ -190,6 +213,19 @@ export function Money() {
                           onClick={() => confirm('¿Borrar este pago? Úsalo solo si lo registraste por error.') && removePayment.mutate(row.p.id)}
                         >
                           {removePayment.isPending && removePayment.variables === row.p.id ? <Spinner /> : <Trash2 className="size-4 text-muted" />}
+                        </IconButton>
+                      </li>
+                    ) : row.type === 'other' ? (
+                      <li key={row.o.id} className="flex items-center gap-3 border-b border-nude/50 px-4 py-2.5 last:border-0">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{row.o.description || otherIncomeLabels[row.o.category]}</span>
+                          <span className="block text-xs text-muted">
+                            {formatShortDate(row.o.receivedAt)} · {otherIncomeLabels[row.o.category].toLowerCase()} · {methodLabel[row.o.method]}
+                          </span>
+                        </span>
+                        <span className="font-semibold text-sage tabular-nums">{formatMoney(row.o.amount)}</span>
+                        <IconButton label="Borrar ingreso" disabled={removeIncome.isPending} onClick={() => removeIncome.mutate(row.o.id)}>
+                          {removeIncome.isPending && removeIncome.variables === row.o.id ? <Spinner /> : <Trash2 className="size-4 text-muted" />}
                         </IconButton>
                       </li>
                     ) : (
@@ -213,6 +249,7 @@ export function Money() {
         </div>
       )}
       <ExpenseSheet key={adding ? 'open' : 'closed'} open={adding} onClose={() => setAdding(false)} />
+      <IncomeSheet key={addingIncome ? 'open-income' : 'closed-income'} open={addingIncome} onClose={() => setAddingIncome(false)} />
     </div>
   )
 }
@@ -279,6 +316,54 @@ function ExpenseSheet({ open, onClose }: { open: boolean; onClose: () => void })
         </Field>
         <Field label="Fecha" htmlFor="ex-day">
           <TextInput id="ex-day" type="date" value={day} onChange={e => setDay(e.target.value)} />
+        </Field>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Money from outside her appointments: a day's work somewhere else, a product sale… */
+function IncomeSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [amount, setAmount] = useState<number | null>(null)
+  const [category, setCategory] = useState<OtherIncomeCategory>('external_work')
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const [description, setDescription] = useState('')
+  const [day, setDay] = useState(todayLocal())
+  const save = useAction(() => api('admin/other-income', { body: { amount, category, method, description, day } }), { success: 'Ingreso guardado', invalidate: [['money']], onSuccess: onClose })
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Nuevo ingreso"
+      footer={
+        <Button block size="lg" disabled={!amount} loading={save.isPending} onClick={() => save.mutate(undefined)}>
+          Guardar ingreso
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted">Dinero que ganas fuera de tus citas. Suma a tus ingresos y a tu ganancia.</p>
+        <Field label="¿Cuánto recibiste?" htmlFor="in-amount">
+          <MoneyInput id="in-amount" value={amount} onChange={setAmount} autoFocus />
+        </Field>
+        <Field label="¿De dónde viene?" htmlFor="in-cat">
+          <Picker
+            id="in-cat"
+            label="De dónde viene el ingreso"
+            value={category}
+            onChange={setCategory}
+            options={(Object.keys(otherIncomeLabels) as OtherIncomeCategory[]).map(k => ({ value: k, label: otherIncomeLabels[k] }))}
+            searchable={false}
+          />
+        </Field>
+        <Field label="¿Cómo te pagaron?" htmlFor="in-method">
+          <Picker id="in-method" label="Cómo te pagaron" value={method} onChange={setMethod} options={methodOptions} searchable={false} />
+        </Field>
+        <Field label="Detalles (opcional)" htmlFor="in-desc">
+          <TextArea id="in-desc" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Ej.: día de trabajo en el salón de Marta, 8 a. m. a 5 p. m." />
+        </Field>
+        <Field label="Fecha" htmlFor="in-day">
+          <TextInput id="in-day" type="date" value={day} onChange={e => setDay(e.target.value)} />
         </Field>
       </div>
     </Sheet>
