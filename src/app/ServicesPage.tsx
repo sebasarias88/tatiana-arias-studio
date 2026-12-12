@@ -4,8 +4,11 @@ import { formatDuration, formatMoney } from '@shared/format'
 import type { DepositRule, Service } from '@shared/types'
 import { api } from '@/lib/api'
 import { keys, useAction, useBootstrap } from '@/lib/queries'
-import { Button, Card, cx, ErrorBox, Field, MoneyInput, Picker, SectionTitle, Sheet, SkeletonList, TextArea, TextInput, Toggle } from '@/components/ui'
+import { Button, Card, cx, ErrorBox, Field, MoneyInput, Picker, SectionTitle, Sheet, Skeleton, SkeletonList, TextArea, TextInput, Toggle } from '@/components/ui'
 import { SubPage } from './More'
+import { galleryKey, useGallery } from './GalleryPage'
+import { photoUrl } from '@shared/media'
+import { PhotoUploadButton, Thumb } from '@/components/photos'
 
 export function ServicesPage() {
   const { data, isPending, isError, refetch } = useBootstrap()
@@ -152,9 +155,58 @@ function ServiceSheet({ service, onClose }: { service: Service | null; onClose: 
         <Field label="Abono" htmlFor="sv-dep">
           <Picker id="sv-dep" label="Abono del servicio" value={depositRule} onChange={setDepositRule} options={depositOptions} />
         </Field>
+        {service && kind === 'service' && <ServicePhotos serviceId={service.id} />}
         <Toggle checked={online} onChange={setOnline} label="Se puede reservar en línea" description="Si lo apagas, solo tú lo puedes agendar." />
         <Toggle checked={active} onChange={setActive} label="Activo" description="Apágalo para ocultarlo sin borrar el historial." />
       </div>
     </Sheet>
+  )
+}
+
+/** Photos of a service = gallery photos linked to it. She picks them from the gallery or uploads new ones. */
+function ServicePhotos({ serviceId }: { serviceId: string }) {
+  const gallery = useGallery()
+  const [choosing, setChoosing] = useState(false)
+  const toggle = useAction((g: { id: string; on: boolean }) => api(`admin/gallery/${g.id}`, { method: 'PATCH', body: { serviceId: g.on ? serviceId : null } }), {
+    invalidate: [galleryKey, ['public-catalog']],
+  })
+  const mine = (gallery.data ?? []).filter(g => g.serviceId === serviceId)
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold">Fotos de este servicio</p>
+      {gallery.isPending ? (
+        <Skeleton className="h-24" />
+      ) : mine.length ? (
+        <div className="grid grid-cols-4 gap-2">
+          {mine.map(g => (
+            <Thumb key={g.id} src={photoUrl(g.key, 'thumb')} alt={g.caption ?? ''} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Sin fotos todavía. Salen junto al servicio en tu página.</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" onClick={() => setChoosing(true)}>
+          Elegir de mi galería
+        </Button>
+        <PhotoUploadButton path={`admin/gallery?serviceId=${serviceId}`} invalidate={[galleryKey, ['public-catalog']]} label="Subir nueva" variant="secondary" />
+      </div>
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Elige las fotos">
+        <p className="mb-3 text-sm text-muted">Toca una foto para unirla o quitarla de este servicio.</p>
+        <ul className="grid grid-cols-3 gap-2">
+          {(gallery.data ?? []).map(g => {
+            const on = g.serviceId === serviceId
+            const busy = toggle.isPending && toggle.variables?.id === g.id
+            return (
+              <li key={g.id}>
+                <button type="button" aria-pressed={on} disabled={toggle.isPending} onClick={() => toggle.mutate({ id: g.id, on: !on })} className={cx('block w-full rounded-2xl p-0.5', on ? 'ring-3 ring-wine' : 'ring-1 ring-transparent')}>
+                  <Thumb src={photoUrl(g.key, 'thumb')} alt={g.caption ?? ''} busy={busy} dim={!on && !!g.serviceId} />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </Sheet>
+    </div>
   )
 }

@@ -68,6 +68,7 @@ export interface ClientDetail extends ClientListItem {
   totalSpent: number
   avgDaysBetween: number | null
   appointments: AppointmentSummary[]
+  photos: AppointmentPhoto[]
 }
 
 export interface AppointmentServiceLine {
@@ -136,6 +137,22 @@ export interface MoneySummary {
   previous: { income: number; expenses: number; profit: number }
 }
 
+export interface GalleryItem {
+  id: string
+  key: string
+  caption: string | null
+  serviceId: string | null
+  visible: boolean
+  sort: number
+}
+
+export interface AppointmentPhoto {
+  id: string
+  appointmentId: string
+  key: string
+  createdAt: string
+}
+
 export interface Owner {
   id: string
   name: string
@@ -151,6 +168,7 @@ export interface PublicCatalog {
   categories: Category[]
   services: Service[]
   hours: WorkingRange[]
+  gallery: GalleryItem[]
   turnstileSiteKey: string | null
 }
 
@@ -269,4 +287,31 @@ export interface TodayData {
   retouch: { id: string; name: string; phone: string; lastVisit: string; service: string; dueDay: string }[]
   missingPrices: number
   unconfirmedDurations: number
+}
+
+export interface CountRow {
+  label: string
+  n: number
+}
+
+export interface VisitsSummary {
+  from: string
+  to: string
+  visitors: number
+  pageViews: number
+  byDay: { day: string; n: number }[]
+  sources: CountRow[]
+  cities: CountRow[]
+  devices: CountRow[]
+  sections: CountRow[]
+  servicesPicked: CountRow[]
+  funnel: { step: string; n: number }[]
+  whatsappClicks: number
+}
+
+export interface StorageSummary {
+  database: { bytes: number; limit: number }
+  photos: { bytes: number; limit: number; files: number }
+  counts: { clients: number; appointments: number; payments: number; visits: number; galleryPhotos: number; appointmentPhotos: number; messages: number }
+  oldestVisit: string | null
 }

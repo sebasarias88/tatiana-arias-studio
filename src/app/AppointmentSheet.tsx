@@ -8,8 +8,13 @@ import type { AppointmentStatus, AppointmentSummary, PaymentMethod } from '@shar
 import { api } from '@/lib/api'
 import { keys, useAction, useBootstrap, useClient } from '@/lib/queries'
 import { WhatsAppButton } from '@/lib/whatsapp'
-import { Button, Card, ErrorBox, Field, MoneyInput, Picker, Sheet, SkeletonList, TextArea, TextInput, Toggle } from '@/components/ui'
+import { Button, Card, ErrorBox, Field, MoneyInput, Picker, Sheet, Skeleton, SkeletonList, TextArea, TextInput, Toggle } from '@/components/ui'
 import { DayTimePicker, ServiceChips, servicesSummary } from './pickers'
+import { photoUrl } from '@shared/media'
+import type { AppointmentPhoto } from '@shared/types'
+import { PhotoUploadButton, Thumb } from '@/components/photos'
+import { galleryKey } from './GalleryPage'
+import { Images, Trash2 } from 'lucide-react'
 import { depositLabel, methodOptions, StatusBadge } from './status'
 
 type View = 'detail' | 'reschedule' | 'checkout' | 'cancel' | 'deposit'
@@ -175,6 +180,8 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
         )}
       </div>
 
+      {!['pending', 'cancelled'].includes(a.status) && <ResultPhotos a={a} />}
+
       <Field label="Nota (solo la ves tú)" htmlFor="internal-note">
         <TextArea id="internal-note" value={note} onChange={e => setNote(e.target.value)} />
       </Field>
@@ -337,5 +344,53 @@ function Checkout({ a, done }: { a: AppointmentSummary; done: () => void }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+/** Photos of the finished design: stay in the client's history and can be shared to the public gallery. */
+function ResultPhotos({ a }: { a: AppointmentSummary }) {
+  const key = ['appointment-photos', a.id]
+  const photos = useQuery({ queryKey: key, queryFn: () => api<AppointmentPhoto[]>(`admin/appointments/${a.id}/photos`) })
+  const invalidate = [key, ['client', a.clientId]]
+  const remove = useAction((id: string) => api(`admin/appointment-photos/${id}`, { method: 'DELETE' }), { success: 'Foto borrada', invalidate })
+  const share = useAction((id: string) => api(`admin/appointment-photos/${id}/to-gallery`, { body: {} }), { success: 'Foto agregada a tu galería', invalidate: [galleryKey, ['public-catalog']] })
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="px-1 text-sm font-semibold text-muted">Fotos del resultado</p>
+      {photos.isPending ? (
+        <div className="grid grid-cols-3 gap-2">
+          <Skeleton className="aspect-[4/5]" />
+        </div>
+      ) : (
+        !!photos.data?.length && (
+          <ul className="grid grid-cols-3 gap-2">
+            {photos.data.map(p => (
+              <li key={p.id} className="flex flex-col gap-1">
+                <a href={photoUrl(p.key, 'full')} target="_blank" rel="noopener" aria-label="Ver foto en grande">
+                  <Thumb src={photoUrl(p.key, 'thumb')} alt={`Resultado de ${a.clientName}`} busy={(remove.isPending && remove.variables === p.id) || (share.isPending && share.variables === p.id)} />
+                </a>
+                <div className="flex justify-center gap-1">
+                  <IconButtonSmall label="Agregar a mi galería" disabled={share.isPending} onClick={() => share.mutate(p.id)}>
+                    <Images className="size-4" />
+                  </IconButtonSmall>
+                  <IconButtonSmall label="Borrar foto" disabled={remove.isPending} onClick={() => remove.mutate(p.id)}>
+                    <Trash2 className="size-4 text-danger" />
+                  </IconButtonSmall>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      <PhotoUploadButton path={`admin/appointments/${a.id}/photos`} invalidate={invalidate} label="Agregar foto del diseño" variant="secondary" />
+    </section>
+  )
+}
+
+function IconButtonSmall({ label, children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button type="button" aria-label={label} title={label} {...rest} className="grid size-9 place-items-center rounded-full bg-surface ring-1 ring-nude disabled:opacity-40">
+      {children}
+    </button>
   )
 }

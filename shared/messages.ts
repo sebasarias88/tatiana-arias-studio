@@ -48,8 +48,8 @@ export function renderMessage(template: string, ctx: MessageContext): RenderedMe
     precio: a && a.expectedTotal != null ? formatMoney(a.expectedTotal) : null,
     abono: a && a.depositAmount != null ? formatMoney(a.depositAmount) : null,
     datos_pago: ctx.deposits?.paymentInstructions?.trim() || null,
-    link_cita: a ? `${ctx.origin}/cita/${a.publicToken}` : null,
-    link_reservas: `${ctx.origin}/`,
+    link_cita: a ? `${ctx.origin}/cita/${a.publicToken}?src=whatsapp` : null,
+    link_reservas: `${ctx.origin}/?src=whatsapp`,
     link_resena: ctx.business.googleReviewUrl?.trim() || null,
     direccion: ctx.business.address?.trim() || null,
   }

@@ -1,15 +1,18 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, CalendarCog, ChevronRight, Clock, Gift, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
+import { ArrowLeft, BarChart3, CalendarCog, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 const items = [
+  { to: '/app/mas/visitas', icon: BarChart3, label: 'Visitas a tu página', hint: 'Cuántas personas entran, de dónde y qué miran' },
   { to: '/app/mas/servicios', icon: Sparkles, label: 'Servicios y precios', hint: 'Lo que ofreces, precios y duración' },
+  { to: '/app/mas/galeria', icon: Images, label: 'Fotos y galería', hint: 'Tus trabajos en la página de reservas' },
   { to: '/app/mas/horario', icon: Clock, label: 'Horario y festivos', hint: 'Días y horas en que atiendes' },
   { to: '/app/mas/reservas', icon: CalendarCog, label: 'Reglas de reserva', hint: 'Anticipación, margen entre citas, políticas' },
   { to: '/app/mas/abonos', icon: PiggyBank, label: 'Abonos', hint: 'Cuándo pedir abono y tus datos de pago' },
   { to: '/app/mas/mensajes', icon: MessageSquareText, label: 'Mensajes de WhatsApp', hint: 'Edita los textos que envías' },
   { to: '/app/mas/fidelidad', icon: Gift, label: 'Fidelidad y metas', hint: 'Premio por visitas y meta del mes' },
   { to: '/app/mas/negocio', icon: Store, label: 'Mi negocio', hint: 'Nombre, WhatsApp, dirección, Instagram' },
+  { to: '/app/mas/almacenamiento', icon: HardDrive, label: 'Almacenamiento', hint: 'Espacio usado y liberar espacio' },
   { to: '/app/mas/instalar', icon: Smartphone, label: 'Instalar en el celular', hint: 'Tenerla como app en tu iPhone' },
   { to: '/app/mas/cuenta', icon: KeyRound, label: 'Cuenta y copia de seguridad', hint: 'Contraseña, cerrar sesión, descargar datos' },
 ] as const
