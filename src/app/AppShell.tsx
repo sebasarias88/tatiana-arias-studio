@@ -10,7 +10,7 @@ const nav = [
   { to: '/app', label: 'Hoy', icon: Home, exact: true },
   { to: '/app/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/app/clientas', label: 'Clientas', icon: Users },
-  { to: '/app/plata', label: 'Plata', icon: Wallet },
+  { to: '/app/dinero', label: 'Dinero', icon: Wallet },
   { to: '/app/mas', label: 'Más', icon: Menu },
 ] as const
 

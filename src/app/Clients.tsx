@@ -47,7 +47,7 @@ export function Clients() {
         <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" />
         <TextInput value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre o número" className="pl-10" aria-label="Buscar clienta" aria-busy={isFetching || undefined} />
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="Filtro">
+      <div className="-mx-4 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]" role="radiogroup" aria-label="Filtro">
         {filters.map(f => (
           <button
             key={f.value}

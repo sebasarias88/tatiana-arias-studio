@@ -6,6 +6,7 @@ import { HttpError } from './lib'
 import { track } from './analytics'
 import { serveMedia } from './media'
 import { publicRoute } from './public'
+import { pushRoute, scheduled } from './push'
 
 /**
  * API Worker. Only /api/* reaches this code (see `run_worker_first` in wrangler.jsonc);
@@ -22,7 +23,7 @@ export default {
       if (pathname.startsWith('/media/')) return await serveMedia(request, env, ctx)
       // Analytics beacon: no Origin check (sendBeacon may omit it); the payload is strictly validated instead.
       if (pathname === '/api/public/track' && request.method === 'POST') return await track(request, env)
-      if (pathname.startsWith('/api/public/')) return await publicRoute(request, env, pathname.slice('/api/public/'.length))
+      if (pathname.startsWith('/api/public/')) return await publicRoute(request, env, pathname.slice('/api/public/'.length), ctx)
       if (pathname.startsWith('/api/auth/')) {
         if (request.method !== 'GET' && !isSameOrigin(request)) return errorResponse(403, 'Origen no permitido')
         return await authRoute(request, env, pathname.slice('/api/auth/'.length))
@@ -32,6 +33,7 @@ export default {
         if (request.method !== 'GET' && !isSameOrigin(request)) return errorResponse(403, 'Origen no permitido')
         const owner = await getOwner(request, env)
         if (!owner) return errorResponse(401, 'Sesión cerrada')
+        if (pathname.startsWith('/api/admin/push/')) return await pushRoute(request, env, pathname.slice('/api/admin/push/'.length))
         return await adminRoute(request, env, owner, pathname.slice('/api/admin/'.length))
       }
       return errorResponse(404, 'Ruta no encontrada')
@@ -40,5 +42,9 @@ export default {
       console.error('Unhandled API error', error)
       return errorResponse(500, 'Algo salió mal. Inténtalo de nuevo.')
     }
+  },
+  /** Cron triggers (see wrangler.jsonc): daily summaries and reminders by push notification. */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(scheduled(env, event.cron, new Date(event.scheduledTime)))
   },
 } satisfies ExportedHandler<Env>

@@ -1,32 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, AtSign, MapPin, MessageCircle, X } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, Check, ChevronLeft, ChevronRight, AtSign, MessageCircle, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { capitalize, dayToIso, formatDuration, formatLongDate, formatMoney, formatTime } from '@shared/format'
 import { whatsappUrl } from '@shared/messages'
-import { addMonths, minutesToLabel, monthDays, todayLocal, weekday } from '@shared/time'
+import { addMonths, monthDays, todayLocal, weekday } from '@shared/time'
 import type { GalleryItem, PublicAppointment, PublicCatalog, Service } from '@shared/types'
 import { api, errorMessage } from '@/lib/api'
 import { Button, cx, ErrorBox, Field, Skeleton, TextArea, TextInput } from '@/components/ui'
 import { downloadIcs } from './ics'
 import { photoSrcSet, photoUrl } from '@shared/media'
 import { observeSections, track } from './track'
+import { HoursCard, Hero, ServicesSection } from './sections'
+import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
+import { PaymentAccounts } from './PaymentAccounts'
 import { Turnstile } from './Turnstile'
 
 const useCatalog = () => useQuery({ queryKey: ['public-catalog'], queryFn: () => api<PublicCatalog>('public/catalog'), staleTime: 60_000 })
-
-const weekdayNames = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
-
-function hoursSummary(c: PublicCatalog) {
-  const byDay = [1, 2, 3, 4, 5, 6, 0].map(wd => ({
-    wd,
-    text: c.hours
-      .filter(h => h.weekday === wd)
-      .map(h => `${minutesToLabel(h.startMin)} – ${minutesToLabel(h.endMin)}`)
-      .join(' y '),
-  }))
-  return byDay
-}
 
 export function Home() {
   const catalog = useCatalog()
@@ -52,97 +42,16 @@ export function Home() {
   const c = catalog.data
   return (
     <div ref={rootRef} className="min-h-dvh bg-cream">
-      {/* Hero */}
-      <header className="relative overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-blush/80 blur-3xl" />
-        <div className="relative mx-auto grid max-w-5xl gap-10 px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-14 md:grid-cols-[1.1fr_0.9fr] md:items-center md:gap-14 md:pt-16 md:pb-20">
-          <div className="flex flex-col">
-            <p className="text-xs tracking-[0.28em] text-muted uppercase">{c?.business.city ?? 'Armenia, Quindío'} · Manicurista</p>
-            <h1 className="mt-4 font-display text-[3.1rem] leading-[0.95] font-semibold text-ink sm:text-[3.4rem] md:text-7xl">
-              Tatiana Arias
-              <span className="block font-medium text-wine italic">Estudio</span>
-            </h1>
-            <p className="mt-5 max-w-md text-lg text-muted">{c?.business.tagline ?? 'Manos y pies con amor y detalle'}. Belleza, cuidado y procesos reales.</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" onClick={() => setBooking([])} disabled={!c} icon={<CalendarPlus className="size-5" />}>
-                Reservar mi cita
-              </Button>
-              {c && (
-                <a href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 quiero información para una cita')} onClick={() => track('whatsapp', 'portada')} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-nude">
-                  <MessageCircle className="size-5 text-whatsapp" /> Escribir por WhatsApp
-                </a>
-              )}
-            </div>
-          </div>
-          <figure className="relative mx-auto w-full max-w-sm md:max-w-none">
-            <div aria-hidden className="absolute -inset-3 rounded-t-full rounded-b-[2rem] ring-1 ring-sand/70" />
-            <img
-              src="/images/tatiana-640.webp"
-              srcSet="/images/tatiana-640.webp 640w, /images/tatiana-1080.webp 1080w"
-              sizes="(min-width: 768px) 420px, 90vw"
-              width={640}
-              height={800}
-              fetchPriority="high"
-              alt="Tatiana Arias sonriendo en su estudio de uñas"
-              className="relative aspect-[4/5] w-full rounded-t-full rounded-b-[2rem] object-cover object-top shadow-xl shadow-wine/10"
-            />
-            <figcaption className="absolute -bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-surface px-4 py-2 text-sm font-semibold whitespace-nowrap shadow-md ring-1 ring-nude/60">
-              Hola, soy Tatiana 💅🏻
-            </figcaption>
-          </figure>
-        </div>
-      </header>
+      <Hero catalog={c} onBook={() => setBooking([])} />
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 pb-20">
+      <main className="mx-auto mt-12 flex max-w-5xl flex-col gap-16 px-6 pb-20 md:mt-4">
         {c ? c.gallery.length > 0 && <Gallery items={c.gallery} onBook={sid => setBooking(sid ? [sid] : [])} /> : <Skeleton className="h-80" />}
 
-        <section aria-labelledby="services-title" data-track="servicios">
-          <h2 id="services-title" className="font-display text-4xl font-semibold">
-            Servicios
-          </h2>
-          {catalog.isPending ? (
-            <div className="mt-6 grid gap-3 md:grid-cols-2">
-              {Array.from({ length: 6 }, (_, i) => (
-                <Skeleton key={i} className="h-24" />
-              ))}
-            </div>
-          ) : catalog.isError ? (
-            <div className="mt-6">
-              <ErrorBox message="No pudimos cargar los servicios." onRetry={() => catalog.refetch()} />
-            </div>
-          ) : (
-            c!.categories.map(cat => (
-              <div key={cat.id} className="mt-8">
-                <h3 className="mb-3 text-sm font-semibold tracking-[0.2em] text-muted uppercase">{cat.name}</h3>
-                <ul className="grid gap-x-10 md:grid-cols-2">
-                  {c!.services
-                    .filter(s => s.categoryId === cat.id)
-                    .map(s => (
-                      <li key={s.id} className="border-b border-nude/70">
-                        <button type="button" onClick={() => setBooking(s.kind === 'service' ? [s.id] : [])} className="group flex w-full items-start justify-between gap-4 py-4 text-left">
-                          {(() => {
-                            const ph = c!.gallery.find(g => g.serviceId === s.id)
-                            return ph ? <img src={photoUrl(ph.key, 'thumb')} alt="" width={56} height={70} loading="lazy" className="h-[70px] w-14 shrink-0 rounded-xl object-cover" /> : null
-                          })()}
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-lg font-semibold group-hover:text-wine">
-                              {s.kind === 'addon' && <span className="text-muted">+ </span>}
-                              {s.name}
-                            </span>
-                            {s.description && <span className="mt-0.5 block text-sm text-muted">{s.description}</span>}
-                            <span className="mt-1 flex items-center gap-1 text-xs text-muted">
-                              <Clock className="size-3.5" /> {formatDuration(s.durationMin)} aprox.
-                            </span>
-                          </span>
-                          <span className={cx('shrink-0 pt-0.5 font-semibold tabular-nums', s.price == null && 'text-sm font-medium text-muted')}>{formatMoney(s.price)}</span>
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </div>
-            ))
-          )}
-        </section>
+        {catalog.isError ? (
+          <ErrorBox message="No pudimos cargar los servicios." onRetry={() => catalog.refetch()} />
+        ) : (
+          <ServicesSection catalog={c} loading={catalog.isPending} onBook={sid => setBooking(sid ? [sid] : [])} />
+        )}
 
         <section aria-labelledby="studio-title" data-track="estudio" className="grid items-center gap-8 md:grid-cols-2">
           <img src="/images/studio-960.webp" srcSet="/images/studio-960.webp 960w, /images/studio-1600.webp 1600w" sizes="(min-width: 768px) 480px, 90vw" width={960} height={702} loading="lazy" alt="Estudio de Tatiana Arias: mesa de manicure con lámparas y pared de mármol" className="aspect-[4/3] w-full rounded-card object-cover" />
@@ -159,21 +68,7 @@ export function Home() {
 
         {c && (
           <section data-track="horario" className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-card bg-surface p-6 ring-1 ring-nude/60">
-              <h2 className="font-display text-3xl font-semibold">Horario</h2>
-              <ul className="mt-4 flex flex-col gap-1.5 text-[15px]">
-                {hoursSummary(c).map(d => (
-                  <li key={d.wd} className="flex justify-between gap-4">
-                    <span className="capitalize">{weekdayNames[d.wd]}</span>
-                    <span className={cx('text-right', !d.text && 'text-muted')}>{d.text || 'Cerrado'}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-4 flex items-start gap-2 text-sm text-muted">
-                <MapPin className="mt-0.5 size-4 shrink-0" />
-                {c.business.address ? `${c.business.address}, ${c.business.city}` : c.business.city}
-              </p>
-            </div>
+            <HoursCard catalog={c} />
             {c.policies && (
               <div className="rounded-card bg-blush/70 p-6">
                 <h2 className="font-display text-3xl font-semibold">Antes de tu cita</h2>
@@ -228,7 +123,7 @@ function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (se
           Ver más en Instagram
         </a>
       </div>
-      <ul className="-mx-6 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-3">
+      <ul className="-mx-6 mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
         {gallery.map((g, i) => (
           <li key={g.id} className="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto">
             <button type="button" onClick={() => (setOpen(i), track('gallery_open', g.id))} className="group block w-full overflow-hidden rounded-card" aria-label={`Ver foto${g.caption ? `: ${g.caption}` : ''}`}>
@@ -521,13 +416,11 @@ function TimeStep({ ids, day, time, setTime }: { ids: string[]; day: string; tim
   )
 }
 
-const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 
 function DetailsStep({ catalog, ids, time, services, total, duration, onDone, onTaken }: { catalog: PublicCatalog; ids: string[]; time: string; services: Service[]; total: number | null; duration: number; onDone: (a: PublicAppointment) => void; onTaken: () => void }) {
   const [name, setName] = useState(() => localStorage.getItem('tae-name') ?? '')
   const [phone, setPhone] = useState(() => localStorage.getItem('tae-phone') ?? '')
-  const [bMonth, setBMonth] = useState('')
-  const [bDay, setBDay] = useState('')
+  const [birthday, setBirthday] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [website, setWebsite] = useState('')
   const [accepted, setAccepted] = useState(false)
@@ -541,8 +434,7 @@ function DetailsStep({ catalog, ids, time, services, total, duration, onDone, on
     setError(null)
     setLoading(true)
     try {
-      const birthday = bMonth && bDay ? `${bMonth}-${bDay.padStart(2, '0')}` : null
-      const a = await api<PublicAppointment>('public/book', { body: { serviceIds: ids, startsAt: time, name, phone, birthday, note, turnstileToken: token, website } })
+      const a = await api<PublicAppointment>('public/book', { body: { serviceIds: ids, startsAt: time, name, phone, birthday: completeBirthday(birthday), note, turnstileToken: token, website } })
       try {
         localStorage.setItem('tae-name', name)
         localStorage.setItem('tae-phone', phone)
@@ -578,19 +470,7 @@ function DetailsStep({ catalog, ids, time, services, total, duration, onDone, on
           <TextInput id="bk-phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="300 123 4567" value={phone} onChange={e => setPhone(e.target.value)} />
         </Field>
         <Field label="Tu cumpleaños (opcional)" htmlFor="bk-bday" hint="Para tenerte un detalle ese día 🎂">
-          <div className="flex gap-2">
-            <TextInput id="bk-bday" inputMode="numeric" maxLength={2} placeholder="Día" aria-label="Día de cumpleaños" value={bDay} onChange={e => setBDay(e.target.value.replace(/\D/g, ''))} className="w-24" />
-            <div className="flex flex-1 flex-wrap gap-1.5" role="radiogroup" aria-label="Mes de cumpleaños">
-              {months.map((m, i) => {
-                const v = String(i + 1).padStart(2, '0')
-                return (
-                  <button key={m} type="button" role="radio" aria-checked={bMonth === v} onClick={() => setBMonth(bMonth === v ? '' : v)} className={cx('h-9 rounded-full px-2.5 text-xs font-semibold ring-1', bMonth === v ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude')}>
-                    {m}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <BirthdayField id="bk-bday" value={birthday} onChange={setBirthday} />
         </Field>
         <Field label="¿Algo que Tatiana deba saber? (opcional)" htmlFor="bk-note">
           <TextArea id="bk-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej.: quiero un diseño como el de una foto de Instagram" />
@@ -638,7 +518,15 @@ function DoneStep({ a, onClose }: { a: PublicAppointment; onClose: () => void })
       {a.depositRequired && (
         <div className="w-full rounded-card bg-blush px-5 py-4 text-left text-sm">
           <p className="font-semibold">Para separarla: abono de {formatMoney(a.depositAmount)}</p>
-          {a.paymentInstructions && <p className="mt-1 whitespace-pre-line">{a.paymentInstructions}</p>}
+          <div className="mt-3">
+            <PaymentAccounts accounts={a.payments} showQr={false} />
+            {a.payments.some(p => p.qrKey) && (
+              <a href="/pagar" target="_blank" rel="noopener" className="mt-2 inline-block text-sm font-semibold text-wine underline">
+                Ver código QR para pagar
+              </a>
+            )}
+          </div>
+          {a.paymentInstructions && <p className="mt-2 whitespace-pre-line">{a.paymentInstructions}</p>}
           <p className="mt-1 text-muted">Envíale el comprobante por WhatsApp.</p>
         </div>
       )}

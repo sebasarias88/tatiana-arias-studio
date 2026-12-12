@@ -1,0 +1,279 @@
+import { CalendarPlus, Clock, MapPin, MessageCircle, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { formatDuration, formatMoney } from '@shared/format'
+import { holidayName } from '@shared/holidays'
+import { photoSrcSet, photoUrl } from '@shared/media'
+import { whatsappUrl } from '@shared/messages'
+import { localMinutes, todayLocal, weekday } from '@shared/time'
+import type { PublicCatalog, Service, WorkingRange } from '@shared/types'
+import { Button, cx, Sheet, Skeleton } from '@/components/ui'
+import { track } from './track'
+
+// ---------------------------------------------------------------- hero
+
+export function Hero({ catalog, onBook }: { catalog: PublicCatalog | undefined; onBook: () => void }) {
+  const c = catalog
+  const status = c ? todayStatus(c.hours) : null
+  return (
+    <header className="relative md:mx-auto md:grid md:max-w-5xl md:grid-cols-[1fr_0.85fr] md:items-center md:gap-14 md:px-6 md:pt-14 md:pb-16">
+      {/* Photo: full-bleed on the phone, a tall card on desktop */}
+      <div className="relative md:order-2">
+        <img
+          src="/images/tatiana-640.webp"
+          srcSet="/images/tatiana-640.webp 640w, /images/tatiana-1080.webp 1080w"
+          sizes="(min-width: 768px) 440px, 100vw"
+          width={640}
+          height={800}
+          fetchPriority="high"
+          alt="Tatiana Arias sonriendo en su estudio de uñas"
+          className="h-[min(64svh,560px)] w-full rounded-b-[2.5rem] object-cover object-[50%_18%] md:aspect-[4/5] md:h-auto md:rounded-[2.5rem] md:shadow-xl md:shadow-wine/10"
+        />
+        {/* Soft fade into the page so the title can sit on the photo's lower edge */}
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 rounded-b-[2.5rem] bg-gradient-to-t from-cream via-cream/75 to-transparent md:hidden" />
+        <p className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 rounded-full bg-cream/85 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-ink uppercase backdrop-blur md:hidden">
+          {c?.business.city ?? 'Armenia, Quindío'}
+        </p>
+      </div>
+
+      <div className="relative z-10 -mt-24 px-6 md:order-1 md:mt-0 md:px-0">
+        <p className="hidden text-xs tracking-[0.28em] text-muted uppercase md:block">{c?.business.city ?? 'Armenia, Quindío'} · Manicurista</p>
+        <h1 className="font-display text-[3.4rem] leading-[0.92] font-semibold text-ink md:mt-4 md:text-7xl">
+          Tatiana Arias
+          <span className="block font-medium text-wine italic">Estudio</span>
+        </h1>
+        <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted">{c?.business.tagline ?? 'Manos y pies con amor y detalle'}.</p>
+        {status && (
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm ring-1 ring-nude/70">
+            <span className={cx('size-2 rounded-full', status.open ? 'bg-sage' : 'bg-muted/50')} aria-hidden />
+            {status.text}
+          </p>
+        )}
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Button size="lg" onClick={onBook} disabled={!c} icon={<CalendarPlus className="size-5" />}>
+            Reservar mi cita
+          </Button>
+          {c && (
+            <a
+              href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 quiero información para una cita')}
+              onClick={() => track('whatsapp', 'portada')}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-nude"
+            >
+              <MessageCircle className="size-5 text-whatsapp" /> Escribir por WhatsApp
+            </a>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}
+
+// ---------------------------------------------------------------- hours
+
+const dayNames = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/** "8 a. m.", "12 m.", "6:30 p. m." */
+function shortTime(min: number) {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h === 12 && m === 0) return '12 m.'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${h12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'a. m.' : 'p. m.'}`
+}
+
+function shortRange(r: WorkingRange) {
+  const a = shortTime(r.startMin)
+  const b = shortTime(r.endMin)
+  // "1 – 6 p. m." when both are in the afternoon
+  if (r.startMin >= 13 * 60 && r.endMin >= 13 * 60) return `${a.replace(' p. m.', '')} – ${b}`
+  if (r.endMin < 12 * 60) return `${a.replace(' a. m.', '')} – ${b}`
+  return `${a} – ${b}`
+}
+
+/** Groups consecutive days that share the same hours: "Lunes a sábado". */
+function groupDays(hours: WorkingRange[]) {
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  const key = (wd: number) =>
+    hours
+      .filter(h => h.weekday === wd)
+      .sort((a, b) => a.startMin - b.startMin)
+      .map(h => `${h.startMin}-${h.endMin}`)
+      .join(',')
+  const groups: { days: number[]; ranges: WorkingRange[] }[] = []
+  for (const wd of order) {
+    const last = groups[groups.length - 1]
+    if (last && key(last.days[0]) === key(wd)) last.days.push(wd)
+    else groups.push({ days: [wd], ranges: hours.filter(h => h.weekday === wd).sort((a, b) => a.startMin - b.startMin) })
+  }
+  return groups.map(g => ({
+    label: g.days.length === 1 ? dayNames[g.days[0]] : g.days.length === 2 ? `${dayNames[g.days[0]]} y ${dayNames[g.days[1]]}` : `${dayNames[g.days[0]]} a ${dayNames[g.days[g.days.length - 1]]}`,
+    ranges: g.ranges,
+  }))
+}
+
+function todayStatus(hours: WorkingRange[]) {
+  const today = todayLocal()
+  const now = localMinutes(Date.now())
+  const ranges = holidayName(today) ? [] : hours.filter(h => h.weekday === weekday(today)).sort((a, b) => a.startMin - b.startMin)
+  const current = ranges.find(r => now >= r.startMin && now < r.endMin)
+  if (current) return { open: true, text: `Abierto hoy hasta las ${shortTime(ranges[ranges.length - 1].endMin)}` }
+  const later = ranges.find(r => r.startMin > now)
+  if (later) return { open: false, text: `Hoy abre a las ${shortTime(later.startMin)}` }
+  return { open: false, text: 'Reserva en línea las 24 horas' }
+}
+
+export function HoursCard({ catalog: c }: { catalog: PublicCatalog }) {
+  const groups = useMemo(() => groupDays(c.hours), [c.hours])
+  return (
+    <div className="rounded-card bg-surface p-6 ring-1 ring-nude/60">
+      <h2 className="font-display text-3xl font-semibold">Horario</h2>
+      <ul className="mt-5 flex flex-col gap-4">
+        {groups.map(g => (
+          <li key={g.label} className="flex flex-col gap-2">
+            <span className="text-sm font-semibold first-letter:uppercase">{g.label}</span>
+            {g.ranges.length ? (
+              <span className="flex flex-wrap gap-2">
+                {g.ranges.map(r => (
+                  <span key={r.id} className="rounded-full bg-blush px-3 py-1 text-sm font-medium text-wine tabular-nums">
+                    {shortRange(r)}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="text-sm text-muted">Cerrado</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-5 flex items-start gap-2 border-t border-nude/60 pt-4 text-sm text-muted">
+        <MapPin className="mt-0.5 size-4 shrink-0" />
+        {c.business.address ? `${c.business.address}, ${c.business.city}` : c.business.city}
+      </p>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- services
+
+export function ServicesSection({ catalog: c, loading, onBook }: { catalog: PublicCatalog | undefined; loading: boolean; onBook: (serviceId: string | null) => void }) {
+  const [tab, setTab] = useState<string | null>(null)
+  const [detail, setDetail] = useState<Service | null>(null)
+  const mainCats = c ? c.categories.filter(cat => c.services.some(s => s.categoryId === cat.id && s.kind === 'service')) : []
+  const active = tab ?? mainCats[0]?.id ?? null
+  const list = c ? c.services.filter(s => s.categoryId === active && s.kind === 'service') : []
+  const addons = c ? c.services.filter(s => s.kind === 'addon') : []
+  const photoOf = (id: string) => c?.gallery.find(g => g.serviceId === id) ?? null
+
+  return (
+    <section aria-labelledby="services-title" data-track="servicios">
+      <h2 id="services-title" className="font-display text-4xl font-semibold">
+        Servicios
+      </h2>
+      <p className="mt-1 text-muted">Toca un servicio para ver más o reservarlo.</p>
+      {loading || !c ? (
+        <div className="mt-5 flex flex-col gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div role="tablist" aria-label="Categorías" className="-mx-6 mt-5 flex scroll-px-6 gap-2 overflow-x-auto px-6 py-1 [scrollbar-width:none] md:mx-0 md:px-0">
+            {mainCats.map(cat => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={active === cat.id}
+                onClick={() => setTab(cat.id)}
+                className={cx('h-10 shrink-0 rounded-full px-5 text-sm font-semibold ring-1 transition-colors', active === cat.id ? 'bg-wine text-white ring-wine' : 'bg-surface text-ink ring-nude')}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+          <ul className="mt-4 grid gap-2 md:grid-cols-2" role="tabpanel">
+            {list.map(s => {
+              const ph = photoOf(s.id)
+              return (
+                <li key={s.id}>
+                  <button type="button" onClick={() => setDetail(s)} className="flex w-full items-center gap-3.5 rounded-2xl bg-surface p-3 text-left ring-1 ring-nude/60 transition-colors hover:bg-blush/40">
+                    {ph ? (
+                      <img src={photoUrl(ph.key, 'thumb')} alt="" width={56} height={56} loading="lazy" className="size-14 shrink-0 rounded-xl object-cover" />
+                    ) : (
+                      <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-blush text-wine" aria-hidden>
+                        <Sparkles className="size-5" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 font-semibold leading-snug">{s.name}</span>
+                      <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                        <Clock className="size-3.5" /> {formatDuration(s.durationMin)}
+                      </span>
+                    </span>
+                    <span className={cx('shrink-0 text-right font-semibold tabular-nums', s.price == null && 'max-w-20 text-xs font-medium text-muted')}>{s.price == null ? 'Consultar' : formatMoney(s.price)}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {addons.length > 0 && (
+            <div className="mt-6">
+              <p className="text-sm font-semibold">Adicionales</p>
+              <p className="text-sm text-muted">Los eliges al reservar.</p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {addons.map(a => (
+                  <li key={a.id} className="rounded-full bg-surface px-3.5 py-1.5 text-sm ring-1 ring-nude/70">
+                    {a.name}
+                    {a.price != null && <span className="ml-1.5 font-semibold text-wine">{formatMoney(a.price)}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <ServiceSheet catalog={c} service={detail} onClose={() => setDetail(null)} onBook={id => (setDetail(null), onBook(id))} />
+        </>
+      )}
+    </section>
+  )
+}
+
+function ServiceSheet({ catalog: c, service, onClose, onBook }: { catalog: PublicCatalog; service: Service | null; onClose: () => void; onBook: (id: string) => void }) {
+  const photos = service ? c.gallery.filter(g => g.serviceId === service.id) : []
+  return (
+    <Sheet
+      open={!!service}
+      onClose={onClose}
+      title={service?.name ?? ''}
+      footer={
+        service && (
+          <Button size="lg" block icon={<CalendarPlus className="size-5" />} onClick={() => onBook(service.id)}>
+            Reservar este servicio
+          </Button>
+        )
+      }
+    >
+      {service && (
+        <div className="flex flex-col gap-4">
+          {photos.length > 0 && (
+            <ul className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+              {photos.map(p => (
+                <li key={p.id} className="w-[70%] shrink-0 snap-start">
+                  <img src={photoUrl(p.key, 'thumb')} srcSet={photoSrcSet(p.key)} sizes="70vw" alt={p.caption ?? service.name} className="aspect-[4/5] w-full rounded-card object-cover" />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5 text-muted">
+              <Clock className="size-4" /> {formatDuration(service.durationMin)} aprox.
+            </span>
+            <span className="text-xl font-semibold">{service.price == null ? 'Precio a consultar' : formatMoney(service.price)}</span>
+          </div>
+          {service.description && <p className="leading-relaxed">{service.description}</p>}
+        </div>
+      )}
+    </Sheet>
+  )
+}

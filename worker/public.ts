@@ -5,6 +5,8 @@ import { toGalleryItem } from './admin'
 import { createAppointment, loadCatalog, loadHours, loadScheduleContext, loadSettings, resolveServices, slotsForDays, totalDuration } from './data'
 import type { Env } from './env'
 import { isSameOrigin, json } from './http'
+import { sendPush } from './push'
+import { formatShortDate, formatTime } from '../shared/format'
 import { fail, loadAppointments, now, readBody, str, uid } from './lib'
 
 /*
@@ -52,11 +54,12 @@ async function publicAppointment(env: Env, tokenValue: string): Promise<PublicAp
     canCancel: ['pending', 'confirmed'].includes(a.status) && hoursLeft >= settings.booking.clientCancelHours,
     business: settings.business,
     paymentInstructions: a.depositRequired ? settings.deposits.paymentInstructions : null,
+    payments: settings.payments.accounts,
   }
 }
 
 /** Routes under /api/public/*. */
-export async function publicRoute(request: Request, env: Env, path: string): Promise<Response> {
+export async function publicRoute(request: Request, env: Env, path: string, exec: ExecutionContext): Promise<Response> {
   const url = new URL(request.url)
   const method = request.method
   if (method !== 'GET' && !isSameOrigin(request)) fail(403, 'Origen no permitido')
@@ -75,6 +78,7 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
       booking: { maxDaysAhead: settings.booking.maxDaysAhead, clientCancelHours: settings.booking.clientCancelHours, minNoticeHours: settings.booking.minNoticeHours },
       policies: settings.policies.text,
       deposits: { enabled: settings.deposits.enabled || settings.deposits.seasons.length > 0, paymentInstructions: settings.deposits.paymentInstructions },
+      payments: settings.payments.accounts,
       categories: catalog.categories.filter(c => c.active && usedCategories.has(c.id)),
       services,
       hours,
@@ -153,6 +157,18 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
       if (created) await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(client.id).run()
       throw e
     }
+    exec.waitUntil(
+      sendPush(
+        env,
+        {
+          title: 'Nueva reserva 💅🏻',
+          body: `${a.clientName.split(' ')[0]} · ${a.services.map(x => x.name).join(' + ')} · ${formatShortDate(a.startsAt)}, ${formatTime(a.startsAt)}${a.depositRequired ? ' · con abono' : ''}`,
+          url: '/app',
+          tag: `booking-${a.id}`,
+        },
+        'newBooking',
+      ),
+    )
     return json(await publicAppointment(env, a.publicToken))
   }
 
@@ -162,6 +178,10 @@ export async function publicRoute(request: Request, env: Env, path: string): Pro
     const a = await publicAppointment(env, m[1])
     if (!a.canCancel) fail(400, 'Esta cita ya no se puede cancelar desde aquí. Escríbele a Tatiana por WhatsApp.')
     await env.DB.prepare("UPDATE appointments SET status = 'cancelled', cancelled_by = 'client', cancel_reason = 'Cancelada por la clienta', updated_at = ? WHERE public_token = ?").bind(now(), m[1]).run()
+    const full = await env.DB.prepare('SELECT c.name FROM appointments a JOIN clients c ON c.id = a.client_id WHERE a.public_token = ?').bind(m[1]).first<{ name: string }>()
+    exec.waitUntil(
+      sendPush(env, { title: 'Una clienta canceló', body: `${full?.name ?? a.clientName} canceló su cita del ${formatShortDate(a.startsAt)}, ${formatTime(a.startsAt)}. El espacio quedó libre.`, tag: `cancel-${m[1]}` }, 'cancelled'),
+    )
     return json(await publicAppointment(env, m[1]))
   }
 

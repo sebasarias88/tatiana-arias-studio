@@ -40,7 +40,7 @@ export function WhatsAppButton({
   const toast = useToast()
   const qc = useQueryClient()
   if (!data) return null
-  const ctx: MessageContext = { origin: location.origin, business: data.settings.business, deposits: data.settings.deposits, clientName, appointment, day }
+  const ctx: MessageContext = { origin: location.origin, business: data.settings.business, deposits: data.settings.deposits, payments: data.settings.payments.accounts, clientName, appointment, day }
   const { text, missing } = renderMessage(data.settings.messages[template], ctx)
   return (
     <Button

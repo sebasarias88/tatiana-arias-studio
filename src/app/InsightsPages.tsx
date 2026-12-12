@@ -213,7 +213,7 @@ export function StoragePage() {
           </p>
           <Usage
             icon={<Database className="size-5 text-wine" />}
-            title="Datos (citas, clientas, plata, visitas)"
+            title="Datos (citas, clientas, dinero, visitas)"
             used={d.database.bytes}
             limit={d.database.limit}
             detail={`${d.counts.clients} clientas · ${d.counts.appointments} citas · ${d.counts.payments} pagos · ${d.counts.visits.toLocaleString('es-CO')} registros de visitas`}
