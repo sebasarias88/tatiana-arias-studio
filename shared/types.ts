@@ -199,6 +199,10 @@ export interface BusinessSettings {
   instagram: string
   city: string
   address: string | null
+  /** How to find the door: "casa esquinera de rejas blancas, timbre 2". */
+  directions: string | null
+  /** Optional Google Maps link to her exact pin (overrides the address for "Cómo llegar"). */
+  mapsUrl: string | null
   googleReviewUrl: string | null
 }
 
@@ -383,6 +387,7 @@ export interface VisitsSummary {
   servicesPicked: CountRow[]
   funnel: { step: string; n: number }[]
   whatsappClicks: number
+  directionsClicks: number
 }
 
 export interface StorageSummary {

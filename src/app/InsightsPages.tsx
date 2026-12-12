@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Database, Images, MessageCircle } from 'lucide-react'
+import { Copy, Database, Images, Navigation, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { dayToIso, formatShortDate } from '@shared/format'
 import type { CountRow, StorageSummary, VisitsSummary } from '@shared/types'
@@ -11,7 +11,7 @@ import { SubPage } from './More'
 
 const sourceLabel: Record<string, string> = { instagram: 'Instagram', whatsapp: 'WhatsApp', google: 'Google', facebook: 'Facebook', tiktok: 'TikTok', direct: 'Link directo', other: 'Otro' }
 const deviceLabel: Record<string, string> = { mobile: 'Celular', tablet: 'Tablet', desktop: 'Computador' }
-const sectionLabel: Record<string, string> = { trabajos: 'Mis trabajos (galería)', servicios: 'Servicios y precios', estudio: 'Mi estudio', horario: 'Horario y políticas' }
+const sectionLabel: Record<string, string> = { trabajos: 'Mis trabajos (galería)', servicios: 'Servicios y precios', estudio: 'Mi estudio', horario: 'Horario y políticas', ubicacion: 'Mapa (cómo llegar)' }
 
 function Bars({ rows, labels, total }: { rows: CountRow[]; labels?: Record<string, string>; total?: number }) {
   const max = Math.max(1, total ?? 0, ...rows.map(r => r.n))
@@ -63,7 +63,7 @@ export function VisitsPage() {
         <ErrorBox message="No se pudieron cargar las visitas." onRetry={() => q.refetch()} />
       ) : (
         <div className={cx('flex flex-col gap-5 transition-opacity', q.isFetching && 'opacity-60')} aria-busy={q.isFetching || undefined}>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Card className="!p-3 text-center">
               <p className="text-2xl font-semibold tabular-nums">{d.visitors}</p>
               <p className="text-xs text-muted">personas</p>
@@ -78,6 +78,13 @@ export function VisitsPage() {
                 {d.whatsappClicks}
               </p>
               <p className="text-xs text-muted">te escribieron</p>
+            </Card>
+            <Card className="!p-3 text-center">
+              <p className="flex items-center justify-center gap-1 text-2xl font-semibold tabular-nums">
+                <Navigation className="size-4 text-wine" />
+                {d.directionsClicks}
+              </p>
+              <p className="text-xs text-muted">buscaron cómo llegar</p>
             </Card>
           </div>
 

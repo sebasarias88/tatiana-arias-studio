@@ -1,3 +1,4 @@
+import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { useQuery } from '@tanstack/react-query'
 import { Check, Search, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -171,12 +172,14 @@ export function ClientPicker({ value, onChange }: { value: ClientListItem | null
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [birthday, setBirthday] = useState<string | null>(null)
   const clients = useClients(q)
-  const create = useAction((v: { name: string; phone: string }) => api<ClientListItem>('admin/clients', { body: v }), {
+  const create = useAction((v: { name: string; phone: string; birthday: string | null }) => api<ClientListItem>('admin/clients', { body: v }), {
     invalidate: [['clients']],
     onSuccess: c => {
       onChange(c)
       setCreating(false)
+      setBirthday(null)
     },
   })
 
@@ -202,11 +205,14 @@ export function ClientPicker({ value, onChange }: { value: ClientListItem | null
         <Field label="WhatsApp" htmlFor="nc-phone" hint="10 dígitos, ej. 300 123 4567">
           <TextInput id="nc-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="off" />
         </Field>
+        <Field label="Cumpleaños (opcional)" htmlFor="nc-bday">
+          <BirthdayField id="nc-bday" value={birthday} onChange={setBirthday} />
+        </Field>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={() => setCreating(false)}>
             Cancelar
           </Button>
-          <Button className="flex-1" loading={create.isPending} onClick={() => create.mutate({ name, phone })}>
+          <Button className="flex-1" loading={create.isPending} onClick={() => create.mutate({ name, phone, birthday: completeBirthday(birthday) })}>
             Guardar clienta
           </Button>
         </div>
