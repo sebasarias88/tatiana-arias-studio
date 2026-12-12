@@ -9,7 +9,7 @@ import { uploadPhoto } from '@/lib/upload'
 import { useToast } from '@/components/toast'
 import { useAction, useBootstrap } from '@/lib/queries'
 import { Button, Field, MoneyInput, Sheet, TextArea, Toggle } from '@/components/ui'
-import { ClientPicker, DayTimePicker, ServiceChips, servicesSummary } from './pickers'
+import { ClientPicker, DayTimePicker, ServiceChips, servicesSummary, CustomServices, customPayload, type CustomDraft } from './pickers'
 
 export interface NewAppointmentPreset {
   client?: ClientListItem
@@ -20,6 +20,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
   const { data } = useBootstrap()
   const [client, setClient] = useState<ClientListItem | null>(null)
   const [serviceIds, setServiceIds] = useState<string[]>([])
+  const [custom, setCustom] = useState<CustomDraft[]>([])
   const [startsAt, setStartsAt] = useState<string | null>(null)
   const [force, setForce] = useState(false)
   const [note, setNote] = useState('')
@@ -42,6 +43,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
     setNote('')
     setConfirmed(true)
     setGift(false)
+    setCustom([])
     setDeposit(null)
     setRefs(old => {
       old.forEach(r => URL.revokeObjectURL(r.url))
@@ -56,7 +58,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
     if (fileInput.current) fileInput.current.value = ''
   }
 
-  const summary = servicesSummary(data?.services ?? [], serviceIds)
+  const summary = servicesSummary(data?.services ?? [], serviceIds, custom)
 
   // Suggested deposit from the rules; Tatiana can switch it.
   const suggested =
@@ -75,7 +77,17 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
   const create = useAction(
     async () => {
       const a = await api<AppointmentSummary>('admin/appointments', {
-        body: { clientId: client?.id, serviceIds, startsAt, note, confirmed, deposit: gift ? { required: false, amount: null } : effectiveDeposit, force, complimentary: gift },
+        body: {
+          clientId: client?.id,
+          serviceIds,
+          customServices: customPayload(custom),
+          startsAt,
+          note,
+          confirmed,
+          deposit: gift ? { required: false, amount: null } : effectiveDeposit,
+          force,
+          complimentary: gift,
+        },
       })
       // The appointment is saved; a photo that fails is reported but doesn't undo it.
       for (const [i, r] of refs.entries()) {
@@ -132,10 +144,19 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
             }}
           />
           {serviceIds.length > 0 && !summary.hasMain && <p className="mt-2 text-sm text-danger">Los adicionales van con un servicio principal.</p>}
+          <div className="mt-4">
+            <CustomServices
+              value={custom}
+              onChange={v => {
+                setCustom(v)
+                if (!force) setStartsAt(null)
+              }}
+            />
+          </div>
         </section>
         <section>
           <h3 className="mb-2 font-semibold">3. Día y hora</h3>
-          <DayTimePicker serviceIds={summary.hasMain ? serviceIds : []} value={startsAt} onChange={setStartsAt} force={force} onForce={setForce} />
+          <DayTimePicker serviceIds={summary.hasMain ? serviceIds : []} extraMin={summary.customMin} value={startsAt} onChange={setStartsAt} force={force} onForce={setForce} />
         </section>
         <section className="flex flex-col gap-3">
           <h3 className="font-semibold">4. Detalles</h3>

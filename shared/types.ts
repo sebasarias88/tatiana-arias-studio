@@ -4,6 +4,7 @@ export type DepositRule = 'inherit' | 'always' | 'never'
 export type AppointmentStatus = 'pending' | 'confirmed' | 'arrived' | 'completed' | 'no_show' | 'cancelled'
 export type DepositStatus = 'none' | 'pending' | 'received' | 'refunded' | 'forfeited'
 export type PaymentMethod = 'cash' | 'nequi' | 'daviplata' | 'transfer' | 'card' | 'other'
+export type OtherIncomeCategory = 'external_work' | 'product_sale' | 'class' | 'other'
 export type ExpenseCategory = 'supplies' | 'rent' | 'utilities' | 'transport' | 'training' | 'equipment' | 'other'
 export type TimeOffKind = 'block' | 'lunch' | 'day_off' | 'vacation' | 'personal'
 
@@ -28,6 +29,13 @@ export interface Service {
   depositRule: DepositRule
   active: boolean
   sort: number
+}
+
+/** A one-off service Tatiana types in while booking (not in her catalog), e.g. "Tintura de cabello". */
+export interface CustomServiceInput {
+  name: string
+  price: number
+  durationMin: number
 }
 
 export interface WorkingRange {
@@ -124,11 +132,23 @@ export interface Expense {
   spentAt: string
 }
 
+export interface OtherIncome {
+  id: string
+  category: OtherIncomeCategory
+  description: string | null
+  amount: number
+  method: PaymentMethod
+  receivedAt: string
+}
+
 export interface MoneySummary {
   from: string
   to: string
+  /** From appointments (services, deposits, refunds). */
   income: number
   tips: number
+  /** Money from other work: a day's pay somewhere else, product sales… */
+  otherIncome: number
   expenses: number
   profit: number
   byMethod: Record<string, number>
@@ -140,6 +160,7 @@ export interface MoneySummary {
   gifts: { count: number; value: number }
   payments: (Payment & { clientName: string | null })[]
   expenseList: Expense[]
+  otherIncomeList: OtherIncome[]
   previous: { income: number; expenses: number; profit: number }
 }
 
