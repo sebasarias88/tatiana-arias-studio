@@ -176,12 +176,39 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
         )}
         {upcoming && <WhatsAppButton template="confirm" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar confirmación" block sent={sent('confirm')} />}
         {a.depositStatus === 'received' && upcoming && (
-          <WhatsAppButton template="depositReceived" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Avisar abono recibido" variant="secondary" block sent={sent('depositReceived')} />
+          <WhatsAppButton
+            template="depositReceived"
+            phone={a.clientPhone}
+            clientName={a.clientName}
+            appointment={a}
+            label="Avisar abono recibido"
+            variant="secondary"
+            block
+            sent={sent('depositReceived')}
+          />
         )}
         {upcoming && (
           <div className="grid grid-cols-2 gap-2">
-            <WhatsAppButton template="reminderDayBefore" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Recordar (día antes)" variant="secondary" size="sm" sent={sent('reminderDayBefore')} />
-            <WhatsAppButton template="reminderSameDay" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Recordar (hoy)" variant="secondary" size="sm" sent={sent('reminderSameDay')} />
+            <WhatsAppButton
+              template="reminderDayBefore"
+              phone={a.clientPhone}
+              clientName={a.clientName}
+              appointment={a}
+              label="Recordar (día antes)"
+              variant="secondary"
+              size="sm"
+              sent={sent('reminderDayBefore')}
+            />
+            <WhatsAppButton
+              template="reminderSameDay"
+              phone={a.clientPhone}
+              clientName={a.clientName}
+              appointment={a}
+              label="Recordar (hoy)"
+              variant="secondary"
+              size="sm"
+              sent={sent('reminderSameDay')}
+            />
           </div>
         )}
         {a.status === 'cancelled' && <WhatsAppButton template="cancelled" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Avisar cancelación" block sent={sent('cancelled')} />}
@@ -191,6 +218,8 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
       </div>
 
       {!['pending', 'cancelled'].includes(a.status) && <ResultPhotos a={a} />}
+
+      <ReferencePhotos a={a} />
 
       <Field label="Nota (solo la ves tú)" htmlFor="internal-note">
         <TextArea id="internal-note" value={note} onChange={e => setNote(e.target.value)} />
@@ -212,10 +241,13 @@ function Reschedule({ a, done }: { a: AppointmentSummary; done: () => void }) {
   const [force, setForce] = useState(false)
   const summary = servicesSummary(data?.services ?? [], serviceIds)
   const changedServices = serviceIds.join() !== original.join()
-  const save = useAction(() => api<AppointmentSummary>(`admin/appointments/${a.id}`, { method: 'PATCH', body: { startsAt: startsAt ?? a.startsAt, serviceIds: changedServices ? serviceIds : undefined, force } }), {
-    success: 'Cita reprogramada. Avísale por WhatsApp.',
-    onSuccess: done,
-  })
+  const save = useAction(
+    () => api<AppointmentSummary>(`admin/appointments/${a.id}`, { method: 'PATCH', body: { startsAt: startsAt ?? a.startsAt, serviceIds: changedServices ? serviceIds : undefined, force } }),
+    {
+      success: 'Cita reprogramada. Avísale por WhatsApp.',
+      onSuccess: done,
+    },
+  )
   return (
     <div className="flex flex-col gap-5">
       <section>
@@ -329,7 +361,11 @@ function Checkout({ a, done }: { a: AppointmentSummary; done: () => void }) {
         <WhatsAppButton template="paymentRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar datos de pago" variant="secondary" block />
         <ShareQrButton text="Datos para pagar — Tatiana Arias 💅🏻" />
       </div>
-      {rewardNow && <p className="rounded-2xl bg-sand/30 px-4 py-3 text-sm font-medium">🎁 Esta es la visita #{visits + 1} de {a.clientName}: le toca su premio de fidelidad ({rewardText}).</p>}
+      {rewardNow && (
+        <p className="rounded-2xl bg-sand/30 px-4 py-3 text-sm font-medium">
+          🎁 Esta es la visita #{visits + 1} de {a.clientName}: le toca su premio de fidelidad ({rewardText}).
+        </p>
+      )}
       <Field label="Te pagó" htmlFor="co-amount" hint="Puedes cambiarlo si hiciste descuento o cobraste algo extra.">
         <MoneyInput id="co-amount" value={amount} onChange={setAmount} />
       </Field>
@@ -364,7 +400,8 @@ function Checkout({ a, done }: { a: AppointmentSummary; done: () => void }) {
 /** Photos of the finished design: stay in the client's history and can be shared to the public gallery. */
 function ResultPhotos({ a }: { a: AppointmentSummary }) {
   const key = ['appointment-photos', a.id]
-  const photos = useQuery({ queryKey: key, queryFn: () => api<AppointmentPhoto[]>(`admin/appointments/${a.id}/photos`) })
+  const all = useQuery({ queryKey: key, queryFn: () => api<AppointmentPhoto[]>(`admin/appointments/${a.id}/photos`) })
+  const photos = { ...all, data: all.data?.filter(p => p.kind === 'result') }
   const invalidate = [key, ['client', a.clientId]]
   const remove = useAction((id: string) => api(`admin/appointment-photos/${id}`, { method: 'DELETE' }), { success: 'Foto borrada', invalidate })
   const share = useAction((id: string) => api(`admin/appointment-photos/${id}/to-gallery`, { body: {} }), { success: 'Foto agregada a tu galería', invalidate: [galleryKey, ['public-catalog']] })
@@ -396,7 +433,49 @@ function ResultPhotos({ a }: { a: AppointmentSummary }) {
           </ul>
         )
       )}
-      <PhotoUploadButton path={`admin/appointments/${a.id}/photos`} invalidate={invalidate} label="Agregar foto del diseño" variant="secondary" />
+      <PhotoUploadButton path={`admin/appointments/${a.id}/photos`} invalidate={invalidate} label="Agregar foto del resultado" variant="secondary" />
+    </section>
+  )
+}
+
+/** Designs the client sent (from WhatsApp, Instagram…), saved with the appointment. Only Tatiana sees them. */
+function ReferencePhotos({ a }: { a: AppointmentSummary }) {
+  const key = ['appointment-photos', a.id]
+  const all = useQuery({ queryKey: key, queryFn: () => api<AppointmentPhoto[]>(`admin/appointments/${a.id}/photos`) })
+  const photos = all.data?.filter(p => p.kind === 'reference')
+  const invalidate = [key, ['calendar'], ['today']]
+  const remove = useAction((id: string) => api(`admin/appointment-photos/${id}`, { method: 'DELETE' }), { success: 'Foto borrada', invalidate })
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="px-1 text-sm font-semibold text-muted">Diseño que quiere (fotos que te envió)</p>
+      {all.isPending ? (
+        <div className="grid grid-cols-3 gap-2">
+          <Skeleton className="aspect-[4/5]" />
+        </div>
+      ) : (
+        !!photos?.length && (
+          <ul className="grid grid-cols-3 gap-2">
+            {photos.map(p => (
+              <li key={p.id} className="flex flex-col gap-1">
+                <a href={photoUrl(p.key, 'full')} target="_blank" rel="noopener" aria-label="Ver foto en grande">
+                  <Thumb src={photoUrl(p.key, 'thumb')} alt={`Diseño que quiere ${a.clientName}`} busy={remove.isPending && remove.variables === p.id} />
+                </a>
+                <div className="flex justify-center">
+                  <IconButtonSmall label="Borrar foto" disabled={remove.isPending} onClick={() => remove.mutate(p.id)}>
+                    <Trash2 className="size-4 text-danger" />
+                  </IconButtonSmall>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      <PhotoUploadButton
+        path={`admin/appointments/${a.id}/photos?kind=reference`}
+        invalidate={invalidate}
+        label={photos?.length ? 'Agregar otra foto' : 'Guardar foto del diseño'}
+        variant="secondary"
+      />
     </section>
   )
 }

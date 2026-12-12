@@ -1,5 +1,5 @@
-import { AlertCircle, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { AlertCircle, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDuration, formatMoney } from '@shared/format'
 import type { DepositRule, Service } from '@shared/types'
 import { api } from '@/lib/api'
@@ -35,7 +35,11 @@ export function ServicesPage() {
                 <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 lg:grid lg:grid-cols-2 lg:gap-px lg:bg-nude/50 lg:[&>li:last-child:nth-child(odd)]:col-span-2">
                   {list.map(s => (
                     <li key={s.id} className="border-b border-nude/50 last:border-0 lg:border-0 lg:bg-surface">
-                      <button type="button" onClick={() => setEditing(s)} className={cx('flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-blush/40', !s.active && 'opacity-50')}>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(s)}
+                        className={cx('flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-blush/40', !s.active && 'opacity-50')}
+                      >
                         <span className="min-w-0">
                           <span className="block font-semibold">
                             {s.kind === 'addon' && <span className="text-muted">+ </span>}
@@ -107,7 +111,11 @@ function ServiceSheet({ service, onClose }: { service: Service | null; onClose: 
     active,
     depositRule,
   }
-  const save = useAction(() => (service ? api(`admin/services/${service.id}`, { method: 'PATCH', body }) : api('admin/services', { body })), { success: 'Servicio guardado', invalidate: [keys.bootstrap, ['today']], onSuccess: onClose })
+  const save = useAction(() => (service ? api(`admin/services/${service.id}`, { method: 'PATCH', body }) : api('admin/services', { body })), {
+    success: 'Servicio guardado',
+    invalidate: [keys.bootstrap, ['today']],
+    onSuccess: onClose,
+  })
   return (
     <Sheet
       open
@@ -157,9 +165,50 @@ function ServiceSheet({ service, onClose }: { service: Service | null; onClose: 
         </Field>
         {service && kind === 'service' && <ServicePhotos serviceId={service.id} />}
         <Toggle checked={online} onChange={setOnline} label="Se puede reservar en línea" description="Si lo apagas, solo tú lo puedes agendar." />
-        <Toggle checked={active} onChange={setActive} label="Activo" description="Apágalo para ocultarlo sin borrar el historial." />
+        <Toggle checked={active} onChange={setActive} label="Activo" description="Apágalo para ocultarlo sin borrarlo. Puedes volver a activarlo cuando quieras." />
+        {service && <DeleteService service={service} onDeleted={onClose} disabled={save.isPending} />}
       </div>
     </Sheet>
+  )
+}
+
+function DeleteService({ service, onDeleted, disabled }: { service: Service; onDeleted: () => void; disabled: boolean }) {
+  const [confirming, setConfirming] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (confirming) box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [confirming])
+  const remove = useAction(() => api(`admin/services/${service.id}`, { method: 'DELETE' }), {
+    success: `${service.name} se eliminó`,
+    invalidate: [keys.bootstrap, ['today'], galleryKey, ['public-catalog']],
+    onSuccess: onDeleted,
+  })
+  if (!confirming)
+    return (
+      <Button variant="danger" icon={<Trash2 className="size-4" />} disabled={disabled} onClick={() => setConfirming(true)}>
+        Eliminar servicio
+      </Button>
+    )
+  return (
+    <div ref={box}>
+      <Card className="flex flex-col gap-3 text-sm ring-danger/30">
+        <p className="font-semibold">¿Eliminar “{service.name}”?</p>
+        <ul className="list-disc pl-5 text-muted">
+          <li>Deja de salir en tu página y al agendar.</li>
+          <li>Las citas que ya lo tienen no cambian: conservan el nombre y el precio.</li>
+          <li>Sus fotos siguen en tu galería.</li>
+        </ul>
+        <p className="text-muted">Si solo quieres quitarlo por un tiempo, mejor apaga “Activo”.</p>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="flex-1" disabled={remove.isPending} onClick={() => setConfirming(false)}>
+            No
+          </Button>
+          <Button variant="danger" className="flex-1" icon={<Trash2 className="size-4" />} loading={remove.isPending} onClick={() => remove.mutate(undefined)}>
+            Sí, eliminar
+          </Button>
+        </div>
+      </Card>
+    </div>
   )
 }
 
@@ -199,7 +248,13 @@ function ServicePhotos({ serviceId }: { serviceId: string }) {
             const busy = toggle.isPending && toggle.variables?.id === g.id
             return (
               <li key={g.id}>
-                <button type="button" aria-pressed={on} disabled={toggle.isPending} onClick={() => toggle.mutate({ id: g.id, on: !on })} className={cx('block w-full rounded-2xl p-0.5', on ? 'ring-3 ring-wine' : 'ring-1 ring-transparent')}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  disabled={toggle.isPending}
+                  onClick={() => toggle.mutate({ id: g.id, on: !on })}
+                  className={cx('block w-full rounded-2xl p-0.5', on ? 'ring-3 ring-wine' : 'ring-1 ring-transparent')}
+                >
                   <Thumb src={photoUrl(g.key, 'thumb')} alt={g.caption ?? ''} busy={busy} dim={!on && !!g.serviceId} />
                 </button>
               </li>

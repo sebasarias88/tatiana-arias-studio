@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Globe, Search, Wallet } from 'lucide-react'
+import { Globe, Image as ImageIcon, Search, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { capitalize, dayToIso, formatDuration, formatLongDate, formatMoney, formatTime } from '@shared/format'
 import { searchKey } from '@shared/phone'
@@ -186,6 +186,11 @@ function ListCard({ a, onOpen }: { a: AppointmentSummary; onOpen: (id: string) =
           {a.source === 'online' && (
             <span className="inline-flex items-center gap-1 rounded-full bg-blush px-2 py-0.5 text-xs font-medium text-wine">
               <Globe className="size-3" /> En línea
+            </span>
+          )}
+          {a.referencePhotos > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-blush px-2 py-0.5 text-xs font-medium text-wine">
+              <ImageIcon className="size-3" /> {a.referencePhotos === 1 ? 'Foto del diseño' : `${a.referencePhotos} fotos del diseño`}
             </span>
           )}
           {depositPending && (
