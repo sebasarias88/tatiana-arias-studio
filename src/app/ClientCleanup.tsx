@@ -126,11 +126,11 @@ export function ClientOptions({ client }: { client: ClientDetail }) {
   const [merging, setMerging] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
-    <section className="flex flex-col gap-2">
-      <Button variant="secondary" block icon={<Merge className="size-4" />} onClick={() => setMerging(true)}>
+    <section className="flex flex-col gap-2 lg:flex-row lg:justify-end lg:border-t lg:border-nude/60 lg:pt-5">
+      <Button variant="secondary" block className="lg:w-auto" icon={<Merge className="size-4" />} onClick={() => setMerging(true)}>
         Unir con otra clienta
       </Button>
-      <Button variant="danger" block icon={<Trash2 className="size-4" />} onClick={() => setDeleting(true)}>
+      <Button variant="danger" block className="lg:w-auto" icon={<Trash2 className="size-4" />} onClick={() => setDeleting(true)}>
         Borrar clienta
       </Button>
       <MergeSheet open={merging} client={client} onClose={() => setMerging(false)} />

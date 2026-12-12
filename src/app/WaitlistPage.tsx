@@ -29,7 +29,7 @@ export function WaitlistPage() {
   }, [data])
 
   return (
-    <SubPage title="Lista de espera" intro="Personas que querían un día lleno. Si alguien cancela, aquí ves a quién avisarle.">
+    <SubPage wide title="Lista de espera" intro="Personas que querían un día lleno. Si alguien cancela, aquí ves a quién avisarle.">
       <Button icon={<UserPlus className="size-4" />} onClick={() => setAdding(true)}>
         Anotar a alguien
       </Button>
@@ -43,7 +43,7 @@ export function WaitlistPage() {
         groups.map(([day, list]) => (
           <section key={day}>
             <SectionTitle>{capitalize(formatLongDate(dayToIso(day)))}</SectionTitle>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
               {list.map(w => (
                 <li key={w.id}>
                   <WaitlistItem entry={w} />

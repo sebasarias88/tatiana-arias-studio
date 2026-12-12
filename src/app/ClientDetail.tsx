@@ -65,98 +65,112 @@ export function ClientDetail() {
         </Button>
       </header>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Button icon={<CalendarPlus className="size-4" />} onClick={() => newAppointment({ client: c })}>
-          Agendar
-        </Button>
-        <WhatsAppButton template={sinceLast && sinceLast > 45 ? 'missYou' : 'retouch'} phone={c.phone} clientName={c.name} clientId={c.id} label="WhatsApp" />
-      </div>
-
-      <div className="grid grid-cols-3 gap-2">
-        <Card className="!p-3 text-center">
-          <p className="text-xl font-semibold">{c.visits}</p>
-          <p className="text-xs text-muted">visitas</p>
-        </Card>
-        <Card className="!p-3 text-center">
-          <p className="text-xl font-semibold">{formatMoney(c.totalSpent)}</p>
-          <p className="text-xs text-muted">ha pagado</p>
-        </Card>
-        <Card className="!p-3 text-center">
-          <p className="text-xl font-semibold">{c.avgDaysBetween ? `${c.avgDaysBetween} d` : '—'}</p>
-          <p className="text-xs text-muted">viene cada</p>
-        </Card>
-      </div>
-
-      {(c.noShows > 0 || retouchDay || (loyalty?.enabled && c.visits > 0) || c.depositRule !== 'inherit') && (
-        <Card className="flex flex-col gap-1.5 text-sm">
-          {retouchDay && !upcoming.length && <p>✨ Retoque sugerido: {capitalize(formatLongDate(`${retouchDay}T17:00:00.000Z`))}</p>}
-          {c.noShows > 0 && <p className="text-danger">No ha venido {c.noShows} {c.noShows === 1 ? 'vez' : 'veces'}.</p>}
-          {c.depositRule === 'always' && <p>Siempre paga abono.</p>}
-          {c.depositRule === 'never' && <p>Clienta de confianza: no se le pide abono.</p>}
-          {loyalty?.enabled && c.visits > 0 && (
-            <p>
-              🎁 Fidelidad: {c.visits % loyalty.everyN}/{loyalty.everyN} visitas para su premio.
-            </p>
-          )}
-        </Card>
-      )}
-
-      {c.notes && (
-        <Card>
-          <p className="text-sm font-semibold text-muted">Notas</p>
-          <p className="whitespace-pre-line">{c.notes}</p>
-        </Card>
-      )}
-
-      {upcoming.length > 0 && (
-        <section>
-          <SectionTitle>Próximas citas</SectionTitle>
-          <div className="flex flex-col gap-2">
-            {upcoming.map(a => (
-              <AppointmentCard key={a.id} a={a} onOpen={setOpenId} />
-            ))}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+        {/* Desktop left column: actions, numbers, notes */}
+        <div className="flex flex-col gap-5 lg:sticky lg:top-8">
+          <div className="grid grid-cols-2 gap-2">
+            <Button icon={<CalendarPlus className="size-4" />} onClick={() => newAppointment({ client: c })}>
+              Agendar
+            </Button>
+            <WhatsAppButton template={sinceLast && sinceLast > 45 ? 'missYou' : 'retouch'} phone={c.phone} clientName={c.name} clientId={c.id} label="WhatsApp" />
           </div>
-        </section>
-      )}
-      {c.photos.length > 0 && (
-        <section>
-          <SectionTitle>Sus diseños</SectionTitle>
-          <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1">
-            {c.photos.map(p => (
-              <li key={p.id} className="w-28 shrink-0 snap-start">
-                <button type="button" onClick={() => setOpenId(p.appointmentId)} className="block w-full" aria-label="Ver la cita de este diseño">
-                  <Thumb src={photoUrl(p.key, 'thumb')} alt={`Diseño de ${c.name}`} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
-      <section>
-        <SectionTitle>Historial</SectionTitle>
-        {past.length ? (
-          <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
-            {past.map(a => (
-              <li key={a.id} className="border-b border-nude/50 last:border-0">
-                <button type="button" onClick={() => setOpenId(a.id)} className="flex w-full justify-between gap-3 px-4 py-3 text-left hover:bg-blush/40">
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {capitalize(formatLongDate(a.startsAt))}, {formatTime(a.startsAt)}
-                    </span>
-                    <span className="block truncate text-sm text-muted">{a.services.map(s => s.name).join(' + ')}</span>
-                  </span>
-                  <span className="shrink-0 text-sm text-muted">{a.status === 'completed' ? formatMoney(a.paid) : a.status === 'no_show' ? 'No vino' : a.status === 'cancelled' ? 'Cancelada' : ''}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-1 text-sm text-muted">Todavía no tiene citas pasadas.</p>
-        )}
-      </section>
+          <div className="grid grid-cols-3 gap-2">
+            <Card className="!p-3 text-center">
+              <p className="text-xl font-semibold">{c.visits}</p>
+              <p className="text-xs text-muted">visitas</p>
+            </Card>
+            <Card className="!p-3 text-center">
+              <p className="text-xl font-semibold">{formatMoney(c.totalSpent)}</p>
+              <p className="text-xs text-muted">ha pagado</p>
+            </Card>
+            <Card className="!p-3 text-center">
+              <p className="text-xl font-semibold">{c.avgDaysBetween ? `${c.avgDaysBetween} d` : '—'}</p>
+              <p className="text-xs text-muted">viene cada</p>
+            </Card>
+          </div>
 
-      <ClientOptions client={c} />
+          {(c.noShows > 0 || retouchDay || (loyalty?.enabled && c.visits > 0) || c.depositRule !== 'inherit') && (
+            <Card className="flex flex-col gap-1.5 text-sm">
+              {retouchDay && !upcoming.length && <p>✨ Retoque sugerido: {capitalize(formatLongDate(`${retouchDay}T17:00:00.000Z`))}</p>}
+              {c.noShows > 0 && (
+                <p className="text-danger">
+                  No ha venido {c.noShows} {c.noShows === 1 ? 'vez' : 'veces'}.
+                </p>
+              )}
+              {c.depositRule === 'always' && <p>Siempre paga abono.</p>}
+              {c.depositRule === 'never' && <p>Clienta de confianza: no se le pide abono.</p>}
+              {loyalty?.enabled && c.visits > 0 && (
+                <p>
+                  🎁 Fidelidad: {c.visits % loyalty.everyN}/{loyalty.everyN} visitas para su premio.
+                </p>
+              )}
+            </Card>
+          )}
+
+          {c.notes && (
+            <Card>
+              <p className="text-sm font-semibold text-muted">Notas</p>
+              <p className="whitespace-pre-line">{c.notes}</p>
+            </Card>
+          )}
+        </div>
+
+        {/* Desktop right column: appointments, designs, history */}
+        <div className="flex flex-col gap-5">
+          {upcoming.length > 0 && (
+            <section>
+              <SectionTitle>Próximas citas</SectionTitle>
+              <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2">
+                {upcoming.map(a => (
+                  <AppointmentCard key={a.id} a={a} onOpen={setOpenId} />
+                ))}
+              </div>
+            </section>
+          )}
+          {c.photos.length > 0 && (
+            <section>
+              <SectionTitle>Sus diseños</SectionTitle>
+              <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0">
+                {c.photos.map(p => (
+                  <li key={p.id} className="w-28 shrink-0 snap-start lg:w-auto">
+                    <button type="button" onClick={() => setOpenId(p.appointmentId)} className="block w-full" aria-label="Ver la cita de este diseño">
+                      <Thumb src={photoUrl(p.key, 'thumb')} alt={`Diseño de ${c.name}`} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <SectionTitle>Historial</SectionTitle>
+            {past.length ? (
+              <ul className="flex flex-col overflow-hidden rounded-card bg-surface ring-1 ring-nude/60">
+                {past.map(a => (
+                  <li key={a.id} className="border-b border-nude/50 last:border-0">
+                    <button type="button" onClick={() => setOpenId(a.id)} className="flex w-full justify-between gap-3 px-4 py-3 text-left hover:bg-blush/40">
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {capitalize(formatLongDate(a.startsAt))}, {formatTime(a.startsAt)}
+                        </span>
+                        <span className="block truncate text-sm text-muted">{a.services.map(s => s.name).join(' + ')}</span>
+                      </span>
+                      <span className="shrink-0 text-sm text-muted">
+                        {a.status === 'completed' ? formatMoney(a.paid) : a.status === 'no_show' ? 'No vino' : a.status === 'cancelled' ? 'Cancelada' : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-1 text-sm text-muted">Todavía no tiene citas pasadas.</p>
+            )}
+          </section>
+
+          <ClientOptions client={c} />
+        </div>
+      </div>
 
       <AppointmentSheet id={openId} onClose={() => setOpenId(null)} />
       {editing && <EditClientSheet c={c} onClose={() => setEditing(false)} />}
