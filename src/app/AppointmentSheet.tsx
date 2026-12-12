@@ -76,7 +76,10 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
 
       <Card className="flex flex-col gap-3">
         <p className="flex items-center gap-2 text-lg font-semibold">
-          <CalendarClock className="size-5 text-wine" /> {capitalize(formatLongDate(a.startsAt))}, {formatTime(a.startsAt)}
+          <CalendarClock className="size-5 text-wine" />{' '}
+          <span>
+            {capitalize(formatLongDate(a.startsAt))}, <span className="whitespace-nowrap">{formatTime(a.startsAt)}</span>
+          </span>
         </p>
         <p className="flex items-center gap-2 text-sm text-muted">
           <Clock className="size-4" /> {formatDuration(duration)} · termina {formatTime(new Date(new Date(a.startsAt).getTime() + duration * 60_000).toISOString())}
@@ -212,15 +215,15 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
           />
         )}
         {upcoming && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <WhatsAppButton
               template="reminderDayBefore"
               phone={a.clientPhone}
               clientName={a.clientName}
               appointment={a}
-              label="Recordar (día antes)"
+              label="Recordar el día antes"
               variant="secondary"
-              size="sm"
+              block
               sent={sent('reminderDayBefore')}
             />
             <WhatsAppButton
@@ -228,9 +231,9 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
               phone={a.clientPhone}
               clientName={a.clientName}
               appointment={a}
-              label="Recordar (hoy)"
+              label="Recordar el mismo día"
               variant="secondary"
-              size="sm"
+              block
               sent={sent('reminderSameDay')}
             />
           </div>
