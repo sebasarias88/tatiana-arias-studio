@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, Cake, Check, Sparkles } from 'lucide-react'
+import { AlertCircle, Cake, CalendarClock, Check, Package, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { capitalize, dayToIso, formatLongDate, formatMoney, formatShortDate, firstName } from '@shared/format'
 import { formatPhone } from '@shared/phone'
@@ -11,6 +11,7 @@ import { AppointmentCard } from './AppointmentCard'
 import { AppointmentSheet } from './AppointmentSheet'
 import { useNewAppointment } from './AppShell'
 import { EnablePushCard } from './NotificationsPage'
+import { WaitlistItem } from './WaitlistPage'
 import { setBadge } from '@/lib/push'
 import { useEffect } from 'react'
 
@@ -156,6 +157,47 @@ export function Today() {
                 ))}
               </Card>
             </section>
+          )}
+
+          {data.waitlistWithSpace.length > 0 && (
+            <section>
+              <SectionTitle
+                action={
+                  <Link to="/app/mas/espera" className="text-sm font-semibold text-wine">
+                    Ver lista
+                  </Link>
+                }
+              >
+                Se liberó espacio
+              </SectionTitle>
+              <ul className="flex flex-col gap-2">
+                {data.waitlistWithSpace.map(w => (
+                  <li key={w.id}>
+                    <WaitlistItem entry={w} compact />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {data.waitlistWithSpace.length === 0 && data.waitlistCount > 0 && (
+            <Link to="/app/mas/espera" className="flex items-center gap-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-nude/60">
+              <CalendarClock className="size-5 shrink-0 text-wine" />
+              <span className="flex-1">
+                <strong>{data.waitlistCount === 1 ? '1 persona' : `${data.waitlistCount} personas`}</strong> en lista de espera.
+              </span>
+              <span className="font-semibold text-wine">Ver</span>
+            </Link>
+          )}
+
+          {data.lowSupplies.length > 0 && (
+            <Link to="/app/mas/insumos" className="flex items-start gap-3 rounded-card bg-blush px-4 py-3 text-sm">
+              <Package className="mt-0.5 size-5 shrink-0 text-wine" />
+              <span>
+                <strong>Se está acabando:</strong> {data.lowSupplies.map(s => `${s.name} (${s.stock.toLocaleString('es-CO')})`).join(', ')}.{' '}
+                <span className="font-semibold text-wine underline">Ver insumos</span>
+              </span>
+            </Link>
           )}
 
           {(data.missingPrices > 0 || data.unconfirmedDurations > 0) && (

@@ -33,7 +33,7 @@ export const messageLabels: Record<MessageKey, string> = {
 }
 
 export const defaultSettings: Settings = {
-  notifications: { newBooking: true, cancelled: true, morningSummary: true, pendingReminder: true, eveningReminder: true },
+  notifications: { newBooking: true, cancelled: true, waitlist: true, morningSummary: true, pendingReminder: true, eveningReminder: true },
   payments: { accounts: [] },
   business: {
     name: 'Tatiana Arias Estudio',

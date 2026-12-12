@@ -7,6 +7,8 @@ import { track } from './analytics'
 import { serveMedia } from './media'
 import { publicRoute } from './public'
 import { pushRoute, scheduled } from './push'
+import { suppliesRoute } from './supplies'
+import { waitlistRoute } from './waitlist'
 
 /**
  * API Worker. Only /api/* reaches this code (see `run_worker_first` in wrangler.jsonc);
@@ -34,6 +36,8 @@ export default {
         const owner = await getOwner(request, env)
         if (!owner) return errorResponse(401, 'Sesión cerrada')
         if (pathname.startsWith('/api/admin/push/')) return await pushRoute(request, env, pathname.slice('/api/admin/push/'.length))
+        if (pathname === '/api/admin/waitlist' || pathname.startsWith('/api/admin/waitlist/')) return await waitlistRoute(request, env, pathname.slice('/api/admin/waitlist'.length).replace(/^\//, ''))
+        if (pathname === '/api/admin/supplies' || pathname.startsWith('/api/admin/supplies/')) return await suppliesRoute(request, env, pathname.slice('/api/admin/supplies'.length).replace(/^\//, ''))
         return await adminRoute(request, env, owner, pathname.slice('/api/admin/'.length))
       }
       return errorResponse(404, 'Ruta no encontrada')

@@ -84,6 +84,5 @@ R2 da 10 GB gratis, pero Cloudflare pide registrar una tarjeta para activarlo. S
 ## Pendiente
 
 - Entrada rápida con PIN o Face ID.
-- Borrar clientas y unir duplicadas.
-- Insumos (inventario) y lista de espera.
+- Publicación automática al hacer merge a `main` (Workers Builds).
 - Dominio propio: después, cambiar `og:image` a URL absoluta y agregar `sitemap.xml`.

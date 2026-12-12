@@ -43,9 +43,11 @@ export async function loadHolidayOverrides(db: D1Database): Promise<Record<strin
 }
 
 /** Busy intervals between two instants: active appointments (with buffer) and time off. */
-export async function loadBusy(db: D1Database, fromIso: string, toIsoStr: string, excludeAppointmentId?: string): Promise<Busy[]> {
+export async function loadBusy(db: D1Database, fromIso: string, toIsoStr: string, excludeAppointmentId?: string, ignoreAppointments = false): Promise<Busy[]> {
   const [appts, off] = await Promise.all([
-    db
+    ignoreAppointments
+      ? Promise.resolve({ results: [] as { id: string; starts_at: string; ends_at: string }[] })
+      : db
       .prepare("SELECT id, starts_at, ends_at FROM appointments WHERE status IN ('pending','confirmed','arrived') AND starts_at < ? AND ends_at > ?")
       .bind(toIsoStr, fromIso)
       .all<{ id: string; starts_at: string; ends_at: string }>(),
@@ -67,9 +69,10 @@ export async function loadScheduleContext(db: D1Database): Promise<ScheduleConte
 }
 
 /** Free start times per day for a duration, for a list of consecutive days. */
-export async function slotsForDays(db: D1Database, ctx: ScheduleContext, days: string[], durationMin: number, opts: { ignoreNotice?: boolean; excludeAppointmentId?: string } = {}) {
+export async function slotsForDays(db: D1Database, ctx: ScheduleContext, days: string[], durationMin: number, opts: { ignoreNotice?: boolean; excludeAppointmentId?: string; ignoreAppointments?: boolean } = {}) {
   if (!days.length) return {}
-  const busy = await loadBusy(db, toIso(days[0], 0), toIso(addDays(days[days.length - 1], 1), 0), opts.excludeAppointmentId)
+  // ignoreAppointments: which days she works at all (open hours minus time off), to tell "full" from "closed".
+  const busy = await loadBusy(db, toIso(days[0], 0), toIso(addDays(days[days.length - 1], 1), 0), opts.excludeAppointmentId, opts.ignoreAppointments)
   const nowMs = Date.now()
   const out: Record<string, string[]> = {}
   for (const day of days) {
