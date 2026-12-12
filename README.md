@@ -53,13 +53,28 @@ pnpm db:migrate          # solo si hay migraciones nuevas (no repite las que ya 
 pnpm run deploy
 ```
 
+### Notificaciones al celular (una sola vez)
+
+Son Web Push: gratis, sin servicios externos y sin tocar WhatsApp. Apple las entrega con el sonido normal del iPhone.
+
+```bash
+pnpm setup:push      # crea las llaves: la pública queda en wrangler.jsonc y la privada se sube como secreto
+pnpm run deploy
+```
+
+Después, en el iPhone de Tatiana: abrir la app **instalada** (Safari → Compartir → Agregar a inicio) → Más → Notificaciones → Activar → Permitir. Luego "Enviar prueba". Si no suena: Ajustes → Notificaciones → Tatiana Arias → Sonidos.
+
+Avisos: nueva reserva y cancelación (al instante), resumen a las 7 a. m., reservas por confirmar a las 10 a. m., 2 p. m. y 6 p. m., y recordatorios pendientes de mañana a las 6 p. m. Cada uno se puede apagar en la misma pantalla. Los horarios salen del cron de `wrangler.jsonc` (en UTC).
+
+No vuelvas a correr `pnpm setup:push --force` salvo que sea necesario: con llaves nuevas, hay que activar las notificaciones otra vez en cada celular.
+
 ### Opcional: anti-spam en el formulario público
 
 Crea un widget de Turnstile en la cuenta de Tatiana (Cloudflare → Turnstile), y luego:
 
 ```bash
 pnpm wrangler secret put TURNSTILE_SECRET_KEY
-# y agrega "vars": { "TURNSTILE_SITE_KEY": "<site key>" } en wrangler.jsonc
+# y agrega "TURNSTILE_SITE_KEY": "<site key>" dentro de "vars" en wrangler.jsonc
 ```
 
 ### Opcional: fotos en R2
@@ -68,6 +83,7 @@ R2 da 10 GB gratis, pero Cloudflare pide registrar una tarjeta para activarlo. S
 
 ## Pendiente
 
-- Notificaciones push al iPhone (nueva reserva, resumen de la mañana) con Cron Triggers.
+- Entrada rápida con PIN o Face ID.
+- Borrar clientas y unir duplicadas.
 - Insumos (inventario) y lista de espera.
 - Dominio propio: después, cambiar `og:image` a URL absoluta y agregar `sitemap.xml`.

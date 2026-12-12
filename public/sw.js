@@ -3,8 +3,9 @@
  * - Pages: network first, saved copy when offline, /offline.html as last resort.
  * - Hashed assets (/assets/*): cache first (their names change when they change).
  * - Never touches /api (always live data).
+ * - Push: shows Tatiana's notifications (new booking, reminders) and updates the icon badge.
  */
-const VERSION = 'v1'
+const VERSION = 'v2'
 const CACHE = `tae-${VERSION}`
 const CORE = ['/offline.html', '/icon-192.png', '/manifest.webmanifest']
 
@@ -51,4 +52,42 @@ self.addEventListener('fetch', event => {
         .catch(() => caches.match('/index.html').then(hit => hit || caches.match('/offline.html'))),
     )
   }
+})
+
+self.addEventListener('push', event => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { title: 'Tatiana Arias', body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || 'Tatiana Arias'
+  const options = {
+    body: data.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: data.tag || undefined,
+    renotify: !!data.tag,
+    silent: false,
+    vibrate: [120, 60, 120],
+    data: { url: data.url || '/app' },
+  }
+  const badge = typeof data.badge === 'number' && self.navigator.setAppBadge ? (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()) : Promise.resolve()
+  event.waitUntil(Promise.all([self.registration.showNotification(title, options), badge.catch(() => {})]))
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/app'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) {
+        if (new URL(c.url).pathname.startsWith('/app') && 'focus' in c) {
+          c.navigate(url).catch(() => {})
+          return c.focus()
+        }
+      }
+      return self.clients.openWindow(url)
+    }),
+  )
 })

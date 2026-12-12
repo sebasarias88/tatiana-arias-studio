@@ -38,6 +38,12 @@
 	],
 	// Optional, only if the account adds a payment method and enables R2:
 	// "r2_buckets": [{ "binding": "MEDIA_R2", "bucket_name": "tatiana-arias-media" }],
-	// Phase 3: morning summary (7:00 a. m. Colombia = 12:00 UTC), evening reminder (6:00 p. m. = 23:00 UTC), unconfirmed check.
-	// "triggers": { "crons": ["0 12 * * *", "0 23 * * *", "0 */2 * * *"] },
+	// Push notifications: 7 a. m. summary, 10 a. m. / 2 p. m. pending reservations, 6 p. m. tomorrow's reminders (Colombia = UTC-5).
+	"triggers": {
+		"crons": ["0 12,15,19,23 * * *"]
+	},
+	// Web Push public key (written by `pnpm setup:push`; the private key is a secret).
+	"vars": {
+		"VAPID_PUBLIC_KEY": ""
+	},
 }

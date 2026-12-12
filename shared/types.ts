@@ -278,7 +278,16 @@ export type MessageKey =
 
 export type MessageTemplates = Record<MessageKey, string>
 
+export interface NotificationSettings {
+  newBooking: boolean
+  cancelled: boolean
+  morningSummary: boolean
+  pendingReminder: boolean
+  eveningReminder: boolean
+}
+
 export interface Settings {
+  notifications: NotificationSettings
   payments: PaymentSettings
   business: BusinessSettings
   booking: BookingSettings

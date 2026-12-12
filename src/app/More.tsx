@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, BarChart3, CalendarCog, CreditCard, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
+import { ArrowLeft, BarChart3, Bell, CalendarCog, CreditCard, ChevronRight, Clock, Gift, HardDrive, Images, KeyRound, MessageSquareText, PiggyBank, Smartphone, Sparkles, Store } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 const items = [
+  { to: '/app/mas/notificaciones', icon: Bell, label: 'Notificaciones', hint: 'Que te suene el celular con cada reserva' },
   { to: '/app/mas/visitas', icon: BarChart3, label: 'Visitas a tu página', hint: 'Cuántas personas entran, de dónde y qué miran' },
   { to: '/app/mas/servicios', icon: Sparkles, label: 'Servicios y precios', hint: 'Lo que ofreces, precios y duración' },
   { to: '/app/mas/galeria', icon: Images, label: 'Fotos y galería', hint: 'Tus trabajos en la página de reservas' },

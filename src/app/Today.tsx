@@ -10,6 +10,9 @@ import { Button, Card, EmptyState, ErrorBox, SectionTitle, Skeleton, SkeletonLis
 import { AppointmentCard } from './AppointmentCard'
 import { AppointmentSheet } from './AppointmentSheet'
 import { useNewAppointment } from './AppShell'
+import { EnablePushCard } from './NotificationsPage'
+import { setBadge } from '@/lib/push'
+import { useEffect } from 'react'
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', hour12: false }).format(new Date()))
@@ -21,6 +24,10 @@ export function Today() {
   const boot = useBootstrap()
   const newAppointment = useNewAppointment()
   const [openId, setOpenId] = useState<string | null>(null)
+  // Keep the number on the app icon in sync with pending reservations.
+  useEffect(() => {
+    if (data) setBadge(data.pending.length)
+  }, [data])
   const confirm = useAction((id: string) => api(`admin/appointments/${id}/status`, { body: { status: 'confirmed' } }), { success: 'Cita confirmada' })
 
   return (
@@ -32,6 +39,8 @@ export function Today() {
           {boot.data ? `, ${firstName(boot.data.owner.name)}` : ''}
         </h1>
       </header>
+
+      <EnablePushCard />
 
       {isPending ? (
         <>
