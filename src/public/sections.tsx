@@ -249,31 +249,7 @@ export function VisitSection({ catalog: c }: { catalog: PublicCatalog }) {
         Visítame
       </h2>
       <div className="mt-5 grid overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 md:grid-cols-2">
-        <div className="flex flex-col p-5 md:p-7">
-          <p className="flex items-start gap-2.5 text-lg leading-snug font-semibold">
-            <MapPin className="mt-0.5 size-5 shrink-0 text-wine" />
-            <span>
-              {b.address?.trim() || b.name}
-              <span className="block text-[15px] font-normal text-muted">{b.city}</span>
-            </span>
-          </p>
-          {b.directions && <p className="mt-3 rounded-2xl bg-blush/70 px-4 py-3 text-[15px] leading-relaxed">{b.directions}</p>}
-          {query && (
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <a href={googleDirectionsUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'google')} className={cx(linkBase, 'bg-wine text-white hover:bg-wine-dark')}>
-                <Navigation className="size-4" /> Google Maps
-              </a>
-              <a href={wazeUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'waze')} className={cx(linkBase, 'bg-surface text-ink ring-1 ring-nude hover:bg-blush/60')}>
-                <Navigation className="size-4" /> Waze
-              </a>
-            </div>
-          )}
-          <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine md:mt-auto md:pt-5">
-            <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
-          </a>
-        </div>
-
-        <div className="border-t border-nude/60 bg-blush/35 p-5 md:border-t-0 md:border-l md:p-7">
+        <div className="bg-blush/35 p-5 md:p-7">
           <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted uppercase">
             <Clock className="size-4" /> Horario
           </h3>
@@ -295,6 +271,30 @@ export function VisitSection({ catalog: c }: { catalog: PublicCatalog }) {
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className="flex flex-col border-t border-nude/60 p-5 md:border-t-0 md:border-l md:p-7">
+          <p className="flex items-start gap-2.5 text-lg leading-snug font-semibold">
+            <MapPin className="mt-0.5 size-5 shrink-0 text-wine" />
+            <span>
+              {b.address?.trim() || b.name}
+              <span className="block text-[15px] font-normal text-muted">{b.city}</span>
+            </span>
+          </p>
+          {b.directions && <p className="mt-3 rounded-2xl bg-blush/70 px-4 py-3 text-[15px] leading-relaxed">{b.directions}</p>}
+          {query && (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <a href={googleDirectionsUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'google')} className={cx(linkBase, 'bg-wine text-white hover:bg-wine-dark')}>
+                <Navigation className="size-4" /> Google Maps
+              </a>
+              <a href={wazeUrl(b, query)} target="_blank" rel="noopener" onClick={() => track('directions', 'waze')} className={cx(linkBase, 'bg-surface text-ink ring-1 ring-nude hover:bg-blush/60')}>
+                <Navigation className="size-4" /> Waze
+              </a>
+            </div>
+          )}
+          <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine md:mt-auto md:pt-5">
+            <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
+          </a>
         </div>
       </div>
     </section>
