@@ -1,14 +1,14 @@
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Search, UserPlus } from 'lucide-react'
+import { Check, PencilLine, Search, Trash2, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { formatDuration, formatMoney, formatShortDate, formatTime, dayToIso } from '@shared/format'
 import { formatPhone } from '@shared/phone'
 import { addDays, hhmmToMinutes, localDay, toIso, todayLocal } from '@shared/time'
-import type { ClientListItem, Service } from '@shared/types'
+import type { ClientListItem, CustomServiceInput, Service } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useBootstrap, useClients } from '@/lib/queries'
-import { Button, cx, Field, Skeleton, TextInput } from '@/components/ui'
+import { Button, cx, Field, IconButton, MoneyInput, Picker, Skeleton, TextInput } from '@/components/ui'
 
 // ---------------------------------------------------------------- services
 
@@ -35,7 +35,10 @@ export function ServiceChips({ selected, onChange }: { selected: string[]; onCha
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggle(s.id)}
-                      className={cx('flex min-h-11 items-center gap-2 rounded-2xl px-3.5 py-2 text-left text-sm ring-1 transition-colors', on ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude hover:bg-blush/60')}
+                      className={cx(
+                        'flex min-h-11 items-center gap-2 rounded-2xl px-3.5 py-2 text-left text-sm ring-1 transition-colors',
+                        on ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude hover:bg-blush/60',
+                      )}
                     >
                       {on && <Check className="size-4 shrink-0" />}
                       <span>
@@ -54,27 +57,99 @@ export function ServiceChips({ selected, onChange }: { selected: string[]; onCha
   )
 }
 
-export function servicesSummary(all: Service[], ids: string[]) {
+export function servicesSummary(all: Service[], ids: string[], custom: CustomDraft[] = []) {
   const list = ids.map(id => all.find(s => s.id === id)).filter((s): s is Service => !!s)
+  const ready = custom.filter(isCustomReady)
   return {
     list,
-    duration: list.reduce((s, x) => s + x.durationMin, 0),
-    total: list.some(s => s.price == null) ? null : list.reduce((s, x) => s + (x.price ?? 0), 0),
-    hasMain: list.some(s => s.kind === 'service'),
+    duration: list.reduce((s, x) => s + x.durationMin, 0) + ready.reduce((s, x) => s + x.durationMin, 0),
+    total: list.some(s => s.price == null) ? null : list.reduce((s, x) => s + (x.price ?? 0), 0) + ready.reduce((s, x) => s + (x.price ?? 0), 0),
+    hasMain: list.some(s => s.kind === 'service') || ready.length > 0,
+    /** Minutes of custom services, for the free-time search. */
+    customMin: ready.reduce((s, x) => s + x.durationMin, 0),
   }
+}
+
+// ---------------------------------------------------------------- one-off services
+
+export interface CustomDraft {
+  key: string
+  name: string
+  price: number | null
+  durationMin: number
+}
+
+export const isCustomReady = (c: CustomDraft) => c.name.trim().length >= 2 && c.price != null
+export const customPayload = (list: CustomDraft[]): CustomServiceInput[] => list.filter(isCustomReady).map(c => ({ name: c.name.trim(), price: c.price!, durationMin: c.durationMin }))
+
+const durationOptions = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360].map(m => ({ value: String(m), label: formatDuration(m) }))
+
+/**
+ * Services that aren't in her list (e.g. "Tintura de cabello" for a trusted client):
+ * name, price and duration, charged and counted like any other.
+ */
+export function CustomServices({ value, onChange }: { value: CustomDraft[]; onChange: (v: CustomDraft[]) => void }) {
+  const update = (key: string, patch: Partial<CustomDraft>) => onChange(value.map(c => (c.key === key ? { ...c, ...patch } : c)))
+  return (
+    <div className="flex flex-col gap-3">
+      {value.map((c, i) => (
+        <div key={c.key} className="flex flex-col gap-3 rounded-2xl bg-blush/50 p-3.5 ring-1 ring-nude/60">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Otro servicio {value.length > 1 ? i + 1 : ''}</p>
+            <IconButton label="Quitar este servicio" onClick={() => onChange(value.filter(x => x.key !== c.key))}>
+              <Trash2 className="size-4 text-danger" />
+            </IconButton>
+          </div>
+          <Field label="¿Qué servicio es?" htmlFor={`cs-name-${c.key}`}>
+            <TextInput id={`cs-name-${c.key}`} value={c.name} onChange={e => update(c.key, { name: e.target.value })} placeholder="Ej.: Tintura de cabello" autoComplete="off" />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Precio" htmlFor={`cs-price-${c.key}`}>
+              <MoneyInput id={`cs-price-${c.key}`} value={c.price} onChange={v => update(c.key, { price: v })} />
+            </Field>
+            <Field label="Duración" htmlFor={`cs-dur-${c.key}`}>
+              <Picker id={`cs-dur-${c.key}`} label="Duración" value={String(c.durationMin)} onChange={v => update(c.key, { durationMin: Number(v) })} options={durationOptions} searchable={false} />
+            </Field>
+          </div>
+        </div>
+      ))}
+      {value.length < 3 && (
+        <Button variant="secondary" icon={<PencilLine className="size-4" />} onClick={() => onChange([...value, { key: crypto.randomUUID(), name: '', price: null, durationMin: 60 }])}>
+          {value.length ? 'Agregar otro servicio' : 'Otro servicio (no está en tu lista)'}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 // ---------------------------------------------------------------- day + time
 
-export function DayTimePicker({ serviceIds, value, onChange, excludeId, force, onForce }: { serviceIds: string[]; value: string | null; onChange: (iso: string | null) => void; excludeId?: string; force: boolean; onForce: (v: boolean) => void }) {
+export function DayTimePicker({
+  serviceIds,
+  extraMin = 0,
+  value,
+  onChange,
+  excludeId,
+  force,
+  onForce,
+}: {
+  serviceIds: string[]
+  /** Minutes of custom services (no catalog id). */
+  extraMin?: number
+  value: string | null
+  onChange: (iso: string | null) => void
+  excludeId?: string
+  force: boolean
+  onForce: (v: boolean) => void
+}) {
   const today = todayLocal()
   const [day, setDay] = useState(value ? localDay(value) : today)
   const [manual, setManual] = useState('')
   const days = useMemo(() => Array.from({ length: 21 }, (_, i) => addDays(today, i)), [today])
-  const enabled = serviceIds.length > 0
+  const enabled = serviceIds.length > 0 || extraMin > 0
   const slots = useQuery({
-    queryKey: ['slots', day, serviceIds.join(','), excludeId],
-    queryFn: () => api<{ slots: string[]; durationMin: number }>(`admin/slots?day=${day}&services=${serviceIds.join(',')}${excludeId ? `&exclude=${excludeId}` : ''}`),
+    queryKey: ['slots', day, serviceIds.join(','), extraMin, excludeId],
+    queryFn: () => api<{ slots: string[]; durationMin: number }>(`admin/slots?day=${day}&services=${serviceIds.join(',')}&extra=${extraMin}${excludeId ? `&exclude=${excludeId}` : ''}`),
     enabled,
   })
   const pick = (d: string) => {
