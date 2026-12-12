@@ -27,6 +27,7 @@ export interface MessageContext {
     startsAt: string
     services: AppointmentServiceLine[]
     expectedTotal: number | null
+    complimentary?: boolean
     depositAmount: number | null
     publicToken: string
   }
@@ -47,7 +48,7 @@ export function renderMessage(template: string, ctx: MessageContext): RenderedMe
     fecha: a ? formatLongDate(a.startsAt) : ctx.day ? formatLongDate(`${ctx.day}T17:00:00.000Z`) : null,
     hora: a ? formatTime(a.startsAt) : null,
     servicios: a ? a.services.map(s => s.name).join(' + ') : null,
-    precio: a && a.expectedTotal != null ? formatMoney(a.expectedTotal) : null,
+    precio: a && a.complimentary ? 'de obsequio 🎁' : a && a.expectedTotal != null ? formatMoney(a.expectedTotal) : null,
     abono: a && a.depositAmount != null ? formatMoney(a.depositAmount) : null,
     datos_pago: paymentText(ctx.payments ?? [], ctx.deposits?.paymentInstructions, ctx.origin),
     link_cita: a ? `${ctx.origin}/cita/${a.publicToken}?src=whatsapp` : null,

@@ -24,6 +24,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
   const [force, setForce] = useState(false)
   const [note, setNote] = useState('')
   const [confirmed, setConfirmed] = useState(true)
+  const [gift, setGift] = useState(false)
   const [deposit, setDeposit] = useState<{ required: boolean; amount: number | null } | null>(null)
   // Designs the client sent: kept here until the appointment exists, then optimized and uploaded.
   const [refs, setRefs] = useState<{ file: File; url: string }[]>([])
@@ -40,6 +41,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
     setForce(false)
     setNote('')
     setConfirmed(true)
+    setGift(false)
     setDeposit(null)
     setRefs(old => {
       old.forEach(r => URL.revokeObjectURL(r.url))
@@ -73,7 +75,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
   const create = useAction(
     async () => {
       const a = await api<AppointmentSummary>('admin/appointments', {
-        body: { clientId: client?.id, serviceIds, startsAt, note, confirmed, deposit: effectiveDeposit, force },
+        body: { clientId: client?.id, serviceIds, startsAt, note, confirmed, deposit: gift ? { required: false, amount: null } : effectiveDeposit, force, complimentary: gift },
       })
       // The appointment is saved; a photo that fails is reported but doesn't undo it.
       for (const [i, r] of refs.entries()) {
@@ -101,7 +103,7 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
         <div className="flex flex-col gap-2">
           {ready && (
             <p className="text-center text-sm text-muted">
-              {client!.name} · {formatLongDate(startsAt!)}, {formatTime(startsAt!)} · {formatDuration(summary.duration)} · {formatMoney(summary.total)}
+              {client!.name} · {formatLongDate(startsAt!)}, {formatTime(startsAt!)} · {formatDuration(summary.duration)} · {gift ? 'Obsequio 🎁' : formatMoney(summary.total)}
             </p>
           )}
           <Button size="lg" block disabled={!ready} loading={create.isPending} onClick={() => create.mutate(undefined)}>
@@ -139,15 +141,25 @@ export function NewAppointmentSheet({ preset, onClose }: { preset: NewAppointmen
           <h3 className="font-semibold">4. Detalles</h3>
           <Toggle checked={confirmed} onChange={setConfirmed} label="Cita confirmada" description="Apágalo si aún esperas que la clienta confirme." />
           <Toggle
-            checked={effectiveDeposit.required}
-            onChange={v => setDeposit({ required: v, amount: v ? (effectiveDeposit.amount ?? data?.settings.deposits.value ?? null) : null })}
-            label="Pedir abono"
-            description={suggested ? suggested.reason : 'Según tus reglas de abono'}
+            checked={gift}
+            onChange={setGift}
+            label="Es de obsequio 🎁"
+            description={gift ? 'No se cobra y no cuenta en tus ganancias. Igual queda en el historial de la clienta.' : 'Actívalo si no le vas a cobrar (familia, un regalo, una cortesía).'}
           />
-          {effectiveDeposit.required && (
-            <Field label="Valor del abono" htmlFor="dep-amount">
-              <MoneyInput id="dep-amount" value={effectiveDeposit.amount} onChange={v => setDeposit({ required: true, amount: v })} />
-            </Field>
+          {!gift && (
+            <>
+              <Toggle
+                checked={effectiveDeposit.required}
+                onChange={v => setDeposit({ required: v, amount: v ? (effectiveDeposit.amount ?? data?.settings.deposits.value ?? null) : null })}
+                label="Pedir abono"
+                description={suggested ? suggested.reason : 'Según tus reglas de abono'}
+              />
+              {effectiveDeposit.required && (
+                <Field label="Valor del abono" htmlFor="dep-amount">
+                  <MoneyInput id="dep-amount" value={effectiveDeposit.amount} onChange={v => setDeposit({ required: true, amount: v })} />
+                </Field>
+              )}
+            </>
           )}
           <Field label="Nota (solo la ves tú)" htmlFor="appt-note">
             <TextArea id="appt-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej.: quiere el diseño de la foto" />

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, Check, ChevronRight, Clock, Phone, UserCheck, UserX, Wallet, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronRight, Clock, Gift, Phone, UserCheck, UserX, Wallet, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatDuration, formatLongDate, formatMoney, formatTime, capitalize } from '@shared/format'
 import { formatPhone } from '@shared/phone'
@@ -25,7 +25,13 @@ export function AppointmentSheet({ id, onClose }: { id: string | null; onClose: 
   useEffect(() => setView('detail'), [id])
   const q = useQuery({ queryKey: keys.appointment(id ?? ''), queryFn: () => api<AppointmentSummary>(`admin/appointments/${id}`), enabled: !!id })
   const a = q.data
-  const titles: Record<View, string> = { detail: a ? a.clientName : 'Cita', reschedule: 'Reprogramar', checkout: 'Terminar y cobrar', cancel: 'Cancelar cita', deposit: 'Abono recibido' }
+  const titles: Record<View, string> = {
+    detail: a ? a.clientName : 'Cita',
+    reschedule: 'Reprogramar',
+    checkout: a?.complimentary ? 'Terminar cita' : 'Terminar y cobrar',
+    cancel: 'Cancelar cita',
+    deposit: 'Abono recibido',
+  }
   return (
     <Sheet open={!!id} onClose={onClose} title={titles[view]} wide>
       {q.isPending ? (
@@ -52,6 +58,9 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
   const [note, setNote] = useState(a.internalNote ?? '')
   const setStatus = useAction((status: AppointmentStatus) => api(`admin/appointments/${a.id}/status`, { body: { status } }), { success: 'Listo' })
   const saveNote = useAction((internalNote: string) => api(`admin/appointments/${a.id}`, { method: 'PATCH', body: { internalNote } }), { success: 'Nota guardada' })
+  const setGift = useAction((complimentary: boolean) => api(`admin/appointments/${a.id}`, { method: 'PATCH', body: { complimentary } }), {
+    success: v => (v ? 'Marcada como obsequio 🎁' : 'Ya no es obsequio'),
+  })
   const duration = a.services.reduce((s, x) => s + x.durationMin, 0)
   const sent = (t: string) => a.messages.includes(t)
   const busy = setStatus.isPending ? setStatus.variables : null
@@ -62,6 +71,7 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={a.status} />
         {a.source === 'online' && <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold ring-1 ring-nude">Reservó en línea</span>}
+        {a.complimentary && <span className="rounded-full bg-sand/40 px-2.5 py-0.5 text-xs font-semibold">🎁 Obsequio</span>}
       </div>
 
       <Card className="flex flex-col gap-3">
@@ -83,7 +93,14 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
           ))}
         </ul>
         <p className="flex justify-between border-t border-nude pt-2 font-semibold">
-          <span>Total</span> <span>{formatMoney(a.expectedTotal)}</span>
+          <span>Total</span>
+          {a.complimentary ? (
+            <span>
+              <span className="mr-2 text-sm font-normal text-muted line-through">{formatMoney(a.expectedTotal)}</span>Obsequio 🎁
+            </span>
+          ) : (
+            <span>{formatMoney(a.expectedTotal)}</span>
+          )}
         </p>
         {a.depositRequired && (
           <p className="flex justify-between text-sm">
@@ -133,8 +150,15 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
           </>
         )}
         {(a.status === 'arrived' || a.status === 'confirmed') && (
-          <Button className="col-span-2" size="lg" variant={a.status === 'arrived' ? 'primary' : 'soft'} icon={<Wallet className="size-5" />} disabled={!!busy} onClick={() => setView('checkout')}>
-            Terminar y cobrar
+          <Button
+            className="col-span-2"
+            size="lg"
+            variant={a.status === 'arrived' ? 'primary' : 'soft'}
+            icon={a.complimentary ? <Gift className="size-5" /> : <Wallet className="size-5" />}
+            disabled={!!busy}
+            onClick={() => setView('checkout')}
+          >
+            {a.complimentary ? 'Terminar cita (obsequio)' : 'Terminar y cobrar'}
           </Button>
         )}
         {(a.status === 'cancelled' || a.status === 'no_show') && (
@@ -168,7 +192,7 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
             <ShareQrButton text={`Abono para tu cita con Tatiana Arias 💅🏻`} />
           </div>
         )}
-        {a.status === 'arrived' && (
+        {a.status === 'arrived' && !a.complimentary && (
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <WhatsAppButton template="paymentRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar datos de pago" block sent={sent('paymentRequest')} />
             <ShareQrButton text="Datos para pagar — Tatiana Arias 💅🏻" />
@@ -218,6 +242,19 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
       </div>
 
       {!['pending', 'cancelled'].includes(a.status) && <ResultPhotos a={a} />}
+
+      {a.status !== 'completed' && (
+        <Card className="!py-2">
+          <Toggle
+            checked={a.complimentary}
+            onChange={v => setGift.mutate(v)}
+            loading={setGift.isPending}
+            disabled={setGift.isPending}
+            label="Es de obsequio 🎁"
+            description="No se cobra y no cuenta en tus ganancias."
+          />
+        </Card>
+      )}
 
       <ReferencePhotos a={a} />
 
@@ -319,6 +356,35 @@ function DepositReceived({ a, done }: { a: AppointmentSummary; done: () => void 
 }
 
 function Checkout({ a, done }: { a: AppointmentSummary; done: () => void }) {
+  if (a.complimentary) return <GiftCheckout a={a} done={done} />
+  return <PaidCheckout a={a} done={done} />
+}
+
+/** Closing a gift appointment: no payment is recorded. */
+function GiftCheckout({ a, done }: { a: AppointmentSummary; done: () => void }) {
+  const save = useAction(() => api(`admin/appointments/${a.id}/checkout`, { body: { parts: [], tip: 0, note: '' } }), { success: 'Cita terminada 🎁', onSuccess: done })
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="flex flex-col gap-1 text-[15px]">
+        <p className="font-semibold">Esta cita es de obsequio 🎁</p>
+        <p className="text-muted">
+          No se registra ningún cobro{a.expectedTotal ? ` (regalas ${formatMoney(a.expectedTotal)})` : ''}. Queda en el historial de {a.clientName.split(' ')[0]} y en Dinero aparece como obsequio, sin
+          sumar a tus ganancias.
+        </p>
+      </Card>
+      <div className="flex gap-2">
+        <Button variant="ghost" onClick={done}>
+          Volver
+        </Button>
+        <Button className="flex-1" size="lg" icon={<Gift className="size-5" />} loading={save.isPending} onClick={() => save.mutate(undefined)}>
+          Terminar cita
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function PaidCheckout({ a, done }: { a: AppointmentSummary; done: () => void }) {
   const { data } = useBootstrap()
   const client = useClient(a.clientId)
   const depositPaid = a.depositStatus === 'received' ? (a.depositAmount ?? 0) : 0

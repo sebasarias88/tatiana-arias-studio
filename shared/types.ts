@@ -94,6 +94,8 @@ export interface AppointmentSummary {
   depositStatus: DepositStatus
   clientNote: string | null
   internalNote: string | null
+  /** Gift: not charged, not counted as income. */
+  complimentary: boolean
   /** How many reference photos (designs the client sent) the appointment has. */
   referencePhotos: number
   publicToken: string
@@ -134,6 +136,8 @@ export interface MoneySummary {
   topClients: { id: string; name: string; total: number }[]
   completed: number
   noShows: number
+  /** Completed gift appointments in the period and what they would have cost. */
+  gifts: { count: number; value: number }
   payments: (Payment & { clientName: string | null })[]
   expenseList: Expense[]
   previous: { income: number; expenses: number; profit: number }
@@ -187,6 +191,7 @@ export interface PublicAppointment {
   clientName: string
   services: AppointmentServiceLine[]
   expectedTotal: number | null
+  complimentary: boolean
   depositRequired: boolean
   depositAmount: number | null
   depositStatus: DepositStatus
