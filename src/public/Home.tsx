@@ -11,7 +11,7 @@ import { Button, cx, ErrorBox, Field, Skeleton, TextArea, TextInput } from '@/co
 import { downloadIcs } from './ics'
 import { photoSrcSet, photoUrl } from '@shared/media'
 import { observeSections, track } from './track'
-import { HoursCard, Hero, ServicesSection } from './sections'
+import { HoursCard, Hero, LocationSection, ServicesSection } from './sections'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { PaymentAccounts } from './PaymentAccounts'
 import { Turnstile } from './Turnstile'
@@ -78,6 +78,8 @@ export function Home() {
             )}
           </section>
         )}
+
+        {c && <LocationSection catalog={c} />}
       </main>
 
       <footer className="border-t border-nude/70 px-6 py-8 text-center text-sm text-muted">

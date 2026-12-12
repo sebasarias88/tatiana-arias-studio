@@ -48,6 +48,12 @@ route('PUT', 'settings/(\\w+)', async ({ request, env, params }) => {
     const phone = normalizePhone(String(next.whatsapp ?? ''))
     if (!phone) fail(400, 'El WhatsApp del negocio no es válido')
     next.whatsapp = phone
+    next.address = str(next.address, 160)
+    next.directions = str(next.directions, 300)
+    // Only real Google Maps links (they are opened from the public page).
+    const maps = str(next.mapsUrl, 500)
+    next.mapsUrl = maps && /^https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//.test(maps) ? maps : null
+    if (maps && !next.mapsUrl) fail(400, 'El link del mapa debe ser de Google Maps (Compartir → Copiar enlace)')
   }
   if (key === 'payments') {
     const types = ['nequi', 'daviplata', 'bancolombia', 'llave', 'bank', 'other']
