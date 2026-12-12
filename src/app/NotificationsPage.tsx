@@ -15,6 +15,7 @@ export const usePushState = () => useQuery({ queryKey: ['push-state'], queryFn: 
 const labels: Record<keyof NotificationSettings, { label: string; hint: string }> = {
   newBooking: { label: 'Nueva reserva en línea', hint: 'Apenas una clienta separa su cita' },
   cancelled: { label: 'Una clienta cancela', hint: 'Para que sepas que se liberó el espacio' },
+  waitlist: { label: 'Lista de espera', hint: 'Alguien se anota, o se libera un día que alguien esperaba' },
   morningSummary: { label: 'Resumen de la mañana', hint: '7 a. m.: cuántas citas tienes hoy' },
   pendingReminder: { label: 'Reservas sin confirmar', hint: '10 a. m., 2 p. m. y 6 p. m., solo si hay pendientes' },
   eveningReminder: { label: 'Recordatorios de mañana', hint: '6 p. m.: avisa si faltan recordatorios por enviar' },

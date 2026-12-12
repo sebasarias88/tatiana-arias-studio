@@ -8,6 +8,7 @@ import { json } from './http'
 import { fail, int, loadAppointments, now, readBody, str, toClient, toTimeOff, uid } from './lib'
 import { deleteMedia, storeUpload } from './media'
 import { cleanup, storageSummary, visitsSummary } from './analytics'
+import { loadWaitlist } from './waitlist'
 import type { AppointmentPhoto, GalleryItem } from '../shared/types'
 
 type Handler = (ctx: { request: Request; env: Env; owner: Owner; params: string[]; url: URL }) => Promise<Response>
@@ -623,6 +624,7 @@ route('GET', 'today', async ({ env }) => {
   const birthdays = clients.results.filter(c => week.includes(c.birthday)).sort((a, b) => week.indexOf(a.birthday) - week.indexOf(b.birthday))
 
   const active = catalog.services.filter(s => s.active)
+  const waitlist = await loadWaitlist(env)
   const data: TodayData = {
     day,
     pending,
@@ -634,6 +636,8 @@ route('GET', 'today', async ({ env }) => {
     missingPrices: active.filter(s => s.price == null).length,
     unconfirmedDurations: active.filter(s => !s.durationConfirmed).length,
     lowSupplies: lowSupplies.results,
+    waitlistWithSpace: waitlist.filter(w => w.hasSpace && w.status === 'waiting'),
+    waitlistCount: waitlist.length,
   }
   return json(data)
 })

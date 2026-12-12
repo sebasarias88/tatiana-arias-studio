@@ -281,6 +281,7 @@ export type MessageTemplates = Record<MessageKey, string>
 export interface NotificationSettings {
   newBooking: boolean
   cancelled: boolean
+  waitlist: boolean
   morningSummary: boolean
   pendingReminder: boolean
   eveningReminder: boolean
@@ -318,6 +319,26 @@ export interface TodayData {
   missingPrices: number
   unconfirmedDurations: number
   lowSupplies: { id: string; name: string; stock: number; unit: string }[]
+  /** Waitlist entries whose day has free time again. */
+  waitlistWithSpace: WaitlistEntry[]
+  waitlistCount: number
+}
+
+export type WaitlistStatus = 'waiting' | 'notified' | 'booked' | 'closed'
+
+export interface WaitlistEntry {
+  id: string
+  name: string
+  phone: string
+  day: string
+  serviceIds: string[]
+  services: string[]
+  note: string | null
+  status: WaitlistStatus
+  createdAt: string
+  /** The day has free time for her services right now. */
+  hasSpace: boolean
+  clientId: string | null
 }
 
 export interface Supply {

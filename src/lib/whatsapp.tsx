@@ -23,6 +23,7 @@ export function WhatsAppButton({
   variant = 'whatsapp',
   block,
   sent,
+  onSent,
 }: {
   template: MessageKey
   phone: string
@@ -35,6 +36,8 @@ export function WhatsAppButton({
   variant?: 'whatsapp' | 'secondary'
   block?: boolean
   sent?: boolean
+  /** Called after WhatsApp opens (e.g. mark a waitlist entry as notified). */
+  onSent?: () => void
 }) {
   const { data } = useBootstrap()
   const toast = useToast()
@@ -55,6 +58,7 @@ export function WhatsAppButton({
           return
         }
         window.open(whatsappUrl(phone, text), '_blank', 'noopener')
+        onSent?.()
         // Remember it was sent (marks reminders as done). Failure here is harmless.
         api('admin/messages', { body: { template, clientId: clientId ?? appointment?.clientId ?? null, appointmentId: appointment?.id ?? null } })
           .then(() => Promise.all([qc.invalidateQueries({ queryKey: ['today'] }), qc.invalidateQueries({ queryKey: ['appointment'] }), qc.invalidateQueries({ queryKey: ['calendar'] })]))
