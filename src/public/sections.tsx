@@ -199,7 +199,11 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
     const ph = photoOf(sv.id)
     return (
       <li key={sv.id}>
-        <button type="button" onClick={() => setDetail(sv)} className="flex w-full items-center gap-3.5 rounded-2xl bg-surface p-3 text-left ring-1 ring-nude/60 transition-colors hover:bg-blush/40 lg:p-4">
+        <button
+          type="button"
+          onClick={() => setDetail(sv)}
+          className="flex w-full items-center gap-3.5 rounded-2xl bg-surface p-3 text-left ring-1 ring-nude/60 transition-colors hover:bg-blush/40 lg:p-4"
+        >
           {ph ? (
             <img src={photoUrl(ph.key, 'thumb')} alt="" width={56} height={56} loading="lazy" className="size-14 shrink-0 rounded-xl object-cover lg:size-16" />
           ) : (
@@ -213,7 +217,9 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
               <Clock className="size-3.5" /> {formatDuration(sv.durationMin)}
             </span>
           </span>
-          <span className={cx('shrink-0 text-right font-semibold tabular-nums lg:text-[17px]', sv.price == null && 'max-w-20 text-xs font-medium text-muted lg:text-sm')}>{sv.price == null ? 'Consultar' : formatMoney(sv.price)}</span>
+          <span className={cx('shrink-0 text-right font-semibold tabular-nums lg:text-[17px]', sv.price == null && 'max-w-20 text-xs font-medium text-muted lg:text-sm')}>
+            {sv.price == null ? 'Consultar' : formatMoney(sv.price)}
+          </span>
         </button>
       </li>
     )
@@ -226,13 +232,21 @@ export function ServicesSection({ catalog: c, loading, onBook }: { catalog: Publ
           Servicios
         </h2>
         <p className="mt-1 text-muted lg:hidden">Toca un servicio para ver más o reservarlo.</p>
-        <p className="mt-4 hidden text-[17px] leading-relaxed text-muted lg:block">Elige un servicio para ver fotos y detalles, o reserva directamente. Los adicionales (diseños, cristales, francés…) los eliges al reservar.</p>
+        <p className="mt-4 hidden text-[17px] leading-relaxed text-muted lg:block">
+          Elige un servicio para ver fotos y detalles, o reserva directamente. Los adicionales (diseños, cristales, francés…) los eliges al reservar.
+        </p>
         {c && (
           <div className="mt-7 hidden flex-col gap-3 lg:flex">
             <Button size="lg" icon={<CalendarPlus className="size-5" />} onClick={() => onBook(null)}>
               Reservar mi cita
             </Button>
-            <a href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 tengo una pregunta sobre un servicio')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'servicios')} className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-wine">
+            <a
+              href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 tengo una pregunta sobre un servicio')}
+              target="_blank"
+              rel="noopener"
+              onClick={() => track('whatsapp', 'servicios')}
+              className="inline-flex items-center justify-center gap-2 text-sm font-semibold text-wine"
+            >
               <MessageCircle className="size-4" /> ¿Dudas? Pregúntame por WhatsApp
             </a>
           </div>
@@ -322,20 +336,24 @@ function ServiceSheet({ catalog: c, service, onClose, onBook }: { catalog: Publi
 
 // ---------------------------------------------------------------- visit (map + hours)
 
-const linkBase = 'inline-flex h-12 items-center justify-center gap-2 rounded-full px-3 text-[15px] whitespace-nowrap sm:px-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine'
+const linkBase =
+  'inline-flex h-12 items-center justify-center gap-2 rounded-full px-3 text-[15px] whitespace-nowrap sm:px-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine'
 
 /** One place for "where and when": address, how to get there (Google Maps / Waze) and opening hours. */
 export function VisitSection({ catalog: c }: { catalog: PublicCatalog }) {
   const b = c.business
   const query = mapQuery(b)
   const groups = useMemo(() => groupDays(c.hours), [c.hours])
+  const status = todayStatus(c.hours)
 
   return (
     <section id="ubicacion" aria-labelledby="visit-title" data-track="horario" className="scroll-mt-6 lg:scroll-mt-24">
       <h2 id="visit-title" className="font-display text-4xl font-semibold lg:text-6xl">
         Visítame
       </h2>
-      <div className={cx('mt-5 grid overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 md:grid-cols-2 lg:mt-8', c.policies && 'lg:grid-cols-3')}>
+      <p className="mt-3 hidden text-[17px] text-muted lg:block">Te espero en mi estudio en {b.city.split(',')[0]}.</p>
+      {/* Phone and tablet */}
+      <div className="mt-5 grid overflow-hidden rounded-card bg-surface ring-1 ring-nude/60 md:grid-cols-2 lg:hidden">
         <div className="bg-blush/35 p-5 md:p-7 lg:p-9">
           <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted uppercase">
             <Clock className="size-4" /> Horario
@@ -379,16 +397,96 @@ export function VisitSection({ catalog: c }: { catalog: PublicCatalog }) {
               </a>
             </div>
           )}
-          <a href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')} target="_blank" rel="noopener" onClick={() => track('whatsapp', 'ubicacion')} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine md:mt-auto md:pt-5">
+          <a
+            href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')}
+            target="_blank"
+            rel="noopener"
+            onClick={() => track('whatsapp', 'ubicacion')}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-wine md:mt-auto md:pt-5"
+          >
             <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme
           </a>
         </div>
-        {c.policies && (
-          <div className="hidden border-l border-nude/60 bg-blush/60 p-9 lg:block">
-            <h3 className="font-display text-3xl font-semibold">Antes de tu cita</h3>
-            <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line">{c.policies}</p>
+      </div>
+
+      {/* Desktop */}
+      <div className="mt-10 hidden grid-cols-[1.15fr_1fr] gap-6 lg:grid">
+        <div className="relative flex min-h-[32rem] flex-col justify-end overflow-hidden rounded-[2rem] bg-gradient-to-br from-wine to-wine-dark p-12 text-white">
+          <MapPin aria-hidden strokeWidth={0.6} className="absolute -top-16 -right-20 size-[30rem] text-white/[0.07]" />
+          
+          <div className="relative">
+            <p className="text-xs font-semibold tracking-[0.22em] text-white/70 uppercase">Dirección</p>
+            <p className="mt-3 font-display text-5xl leading-tight font-semibold [font-variant-numeric:lining-nums]">{b.address?.trim() || b.name}</p>
+            <p className="mt-1 text-lg text-white/80">{b.city}</p>
+            {b.directions && <p className="mt-5 max-w-lg rounded-2xl bg-white/12 px-5 py-4 text-[15px] leading-relaxed backdrop-blur-sm">{b.directions}</p>}
+            {query && (
+              <div className="mt-7 flex gap-3">
+                <a
+                  href={googleDirectionsUrl(b, query)}
+                  target="_blank"
+                  rel="noopener"
+                  onClick={() => track('directions', 'google')}
+                  className={cx(linkBase, 'bg-white px-7 text-wine-dark hover:bg-blush')}
+                >
+                  <Navigation className="size-4" /> Cómo llegar con Google Maps
+                </a>
+                <a
+                  href={wazeUrl(b, query)}
+                  target="_blank"
+                  rel="noopener"
+                  onClick={() => track('directions', 'waze')}
+                  className={cx(linkBase, 'px-7 text-white ring-1 ring-white/50 hover:bg-white/10')}
+                >
+                  <Navigation className="size-4" /> Waze
+                </a>
+              </div>
+            )}
+            <a
+              href={whatsappUrl(b.whatsapp, '¡Hola! Voy en camino a mi cita, ¿me ayudas con la ubicación?')}
+              target="_blank"
+              rel="noopener"
+              onClick={() => track('whatsapp', 'ubicacion')}
+              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-white/85 hover:text-white"
+            >
+              <MessageCircle className="size-4" /> ¿Te perdiste? Escríbeme por WhatsApp
+            </a>
           </div>
-        )}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <div className="rounded-[2rem] bg-surface p-9 ring-1 ring-nude/60">
+            <div className="flex items-center justify-between gap-4">
+              <h3 className="flex items-center gap-2 font-display text-3xl font-semibold">Horario</h3>
+              {status && (
+                <span className="inline-flex items-center gap-2 rounded-full bg-cream px-3 py-1.5 text-sm ring-1 ring-nude/70">
+                  <span className={cx('size-2 rounded-full', status.open ? 'bg-sage' : 'bg-muted/50')} aria-hidden />
+                  {status.text}
+                </span>
+              )}
+            </div>
+            <ul className="mt-6 flex flex-col">
+              {[1, 2, 3, 4, 5, 6, 0].map(wd => {
+                const ranges = c.hours.filter(h => h.weekday === wd).sort((x, y) => x.startMin - y.startMin)
+                const isToday = weekday(todayLocal()) === wd
+                return (
+                  <li key={wd} className={cx('flex items-center justify-between gap-4 rounded-xl px-4 py-2.5', isToday && 'bg-blush')}>
+                    <span className={cx('text-[15px] first-letter:uppercase', isToday ? 'font-semibold text-wine' : 'font-medium')}>
+                      {dayNames[wd]}
+                      {isToday && <span className="ml-2 text-xs font-semibold tracking-wide uppercase">Hoy</span>}
+                    </span>
+                    <span className={cx('text-[15px] tabular-nums', ranges.length ? 'text-ink' : 'text-muted')}>{ranges.length ? ranges.map(shortRange).join('  ·  ') : 'Cerrado'}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+          {c.policies && (
+            <div className="flex-1 rounded-[2rem] bg-blush/60 p-9">
+              <h3 className="font-display text-3xl font-semibold">Antes de tu cita</h3>
+              <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line">{c.policies}</p>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   )

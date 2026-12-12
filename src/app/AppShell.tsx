@@ -5,6 +5,13 @@ import { cx, Spinner } from '@/components/ui'
 import { useAuth, useBootstrap } from '@/lib/queries'
 import { Login } from './Login'
 import { NewAppointmentSheet, type NewAppointmentPreset } from './NewAppointmentSheet'
+import { sidebarGroups } from './menu'
+
+const shortLabels: Record<string, string> = {
+  '/app/mas/visitas': 'Visitas a tu página',
+  '/app/mas/instalar': 'Instalar en el celular',
+  '/app/mas/cuenta': 'Cuenta y copias',
+}
 
 const nav = [
   { to: '/app', label: 'Hoy', icon: Home, exact: true },
@@ -59,32 +66,48 @@ function SignedIn() {
 
   return (
     <NewAppointmentCtx.Provider value={p => setPreset(p ?? {})}>
-      <div className="min-h-dvh md:pl-60">
+      <div className="min-h-dvh md:pl-60 lg:pl-64">
         {!online && (
           <div role="status" className="sticky top-0 z-40 flex items-center justify-center gap-2 bg-ink px-4 py-2 text-sm text-white">
             <WifiOff className="size-4" /> Sin conexión. Los cambios no se guardarán hasta que vuelva el internet.
           </div>
         )}
 
-        {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-nude/70 bg-cream px-4 py-6 md:flex">
-          <p className="px-3 pb-6 font-display text-2xl leading-tight font-semibold">
-            Tatiana Arias <span className="block text-lg font-medium text-wine italic">Estudio</span>
-          </p>
-          {nav.map(n => (
-            <Link key={n.to} to={n.to} className={cx('flex h-11 items-center gap-3 rounded-full px-4 font-medium', isActive(n.to, 'exact' in n) ? 'bg-blush text-wine' : 'text-ink hover:bg-blush/60')}>
-              <n.icon className="size-5" /> {n.label}
-            </Link>
-          ))}
-          <button type="button" onClick={() => setPreset({})} className="mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-wine font-semibold text-white hover:bg-wine-dark">
-            <Plus className="size-5" /> Nueva cita
-          </button>
-          <a href="/" target="_blank" rel="noopener" className="mt-auto flex h-11 items-center gap-3 rounded-full px-4 text-sm font-medium text-muted hover:bg-blush/60 hover:text-ink">
+        {/* Desktop sidebar: main sections + everything from "Más", grouped */}
+        <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-nude/70 bg-cream md:flex lg:w-64">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 [scrollbar-width:thin]">
+            <p className="px-3 pb-5 font-display text-2xl leading-tight font-semibold">
+              Tatiana Arias <span className="block text-lg font-medium text-wine italic">Estudio</span>
+            </p>
+            <button type="button" onClick={() => setPreset({})} className="mb-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-wine font-semibold text-white hover:bg-wine-dark">
+              <Plus className="size-5" /> Nueva cita
+            </button>
+            <nav aria-label="Principal" className="flex flex-col gap-0.5">
+              {nav
+                .filter(n => n.to !== '/app/mas')
+                .map(n => (
+                  <Link key={n.to} to={n.to} className={cx('flex h-10 items-center gap-3 rounded-full px-4 font-medium', isActive(n.to, 'exact' in n) ? 'bg-blush text-wine' : 'text-ink hover:bg-blush/60')}>
+                    <n.icon className="size-5" /> {n.label}
+                  </Link>
+                ))}
+            </nav>
+            {sidebarGroups.map(g => (
+              <nav key={g.label} aria-label={g.label} className="mt-4 flex flex-col gap-0.5">
+                <p className="px-4 pb-1 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{g.label}</p>
+                {g.items.map(i => (
+                  <Link key={i.to} to={i.to} className={cx('flex h-9 items-center gap-3 rounded-full px-4 text-sm', isActive(i.to) ? 'bg-blush font-semibold text-wine' : 'text-ink/85 hover:bg-blush/60')}>
+                    <i.icon className="size-4 shrink-0" /> <span className="truncate">{shortLabels[i.to] ?? i.label}</span>
+                  </Link>
+                ))}
+              </nav>
+            ))}
+          </div>
+          <a href="/" target="_blank" rel="noopener" className="flex h-12 shrink-0 items-center gap-3 border-t border-nude/70 px-8 text-sm font-medium text-muted hover:bg-blush/60 hover:text-ink">
             <ExternalLink className="size-4" /> Ver mi página
           </a>
         </aside>
 
-        <main className="mx-auto w-full max-w-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32 md:px-8 md:pt-8 md:pb-12 lg:max-w-6xl lg:px-12 lg:pt-10">
+        <main className="mx-auto w-full max-w-3xl px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-32 md:px-8 md:pt-8 md:pb-12 lg:max-w-none lg:px-10 lg:pt-10 xl:px-14">
           <Outlet />
         </main>
 

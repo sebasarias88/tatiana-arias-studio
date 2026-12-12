@@ -47,7 +47,7 @@ export function Home() {
       <Hero catalog={c} onBook={() => setBooking([])} />
 
       <main className="mx-auto mt-12 flex max-w-5xl flex-col gap-16 px-6 pb-20 md:mt-4 lg:mt-0 lg:max-w-7xl lg:gap-32 lg:px-10 lg:pb-32">
-        {c ? c.gallery.length > 0 && <Gallery items={c.gallery} onBook={sid => setBooking(sid ? [sid] : [])} /> : <Skeleton className="h-80" />}
+        {c ? c.gallery.length > 0 && <Gallery items={c.gallery} instagram={c.business.instagram} onBook={sid => setBooking(sid ? [sid] : [])} /> : <Skeleton className="h-80" />}
 
         {catalog.isError ? (
           <ErrorBox message="No pudimos cargar los servicios." onRetry={() => catalog.refetch()} />
@@ -175,7 +175,10 @@ export function Home() {
 
 // ---------------------------------------------------------------- gallery
 
-function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (serviceId: string | null) => void }) {
+/** Photos shown on desktop before the Instagram tile: one big + three (two rows of the 4-column grid). */
+const DESKTOP_PHOTOS = 4
+
+function Gallery({ items: gallery, onBook, instagram }: { items: GalleryItem[]; onBook: (serviceId: string | null) => void; instagram: string }) {
   const [open, setOpen] = useState<number | null>(null)
   const photo = open == null ? null : gallery[open]
   useEffect(() => {
@@ -197,13 +200,13 @@ function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (se
           </h2>
           <p className="mt-3 hidden text-[17px] text-muted lg:block">Toca una foto para verla en grande y reservar algo parecido.</p>
         </div>
-        <a href="https://www.instagram.com/nails_tatiana.arias/" target="_blank" rel="noopener" className="shrink-0 text-sm font-semibold text-wine underline">
+        <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noopener" className="shrink-0 text-sm font-semibold text-wine underline">
           Ver más en Instagram
         </a>
       </div>
       <ul className="-mx-6 mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:mt-10 lg:grid-cols-4 lg:gap-4">
         {gallery.map((g, i) => (
-          <li key={g.id} className={cx('w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto', i === 0 && 'lg:col-span-2 lg:row-span-2')}>
+          <li key={g.id} className={cx('w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto', i === 0 && 'lg:col-span-2 lg:row-span-2', i >= DESKTOP_PHOTOS && 'lg:hidden')}>
             <button
               type="button"
               onClick={() => (setOpen(i), track('gallery_open', g.id))}
@@ -223,6 +226,19 @@ function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (se
             </button>
           </li>
         ))}
+        {/* Desktop: a short selection, the rest on Instagram */}
+        {gallery.length > DESKTOP_PHOTOS && (
+          <li className="hidden lg:block">
+            <a href={`https://www.instagram.com/${instagram}/`} target="_blank" rel="noopener" className="group relative block aspect-[4/5] overflow-hidden rounded-card">
+              <img src={photoUrl(gallery[DESKTOP_PHOTOS].key, 'thumb')} alt="" loading="lazy" className="size-full scale-110 object-cover blur-[2px] transition-transform duration-500 motion-safe:group-hover:scale-[1.15]" />
+              <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-wine-dark/75 p-6 text-center text-white">
+                <span className="font-display text-4xl font-semibold">+{gallery.length - DESKTOP_PHOTOS}</span>
+                <span className="text-[15px] font-semibold">Ver más diseños en Instagram</span>
+                <span className="text-sm text-white/75">@{instagram}</span>
+              </span>
+            </a>
+          </li>
+        )}
       </ul>
       {photo && (
         <div
