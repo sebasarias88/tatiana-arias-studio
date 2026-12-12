@@ -10,6 +10,7 @@ import { useAction, useBootstrap, useClient } from '@/lib/queries'
 import { WhatsAppButton } from '@/lib/whatsapp'
 import { Button, Card, ErrorBox, Field, Picker, SectionTitle, Sheet, Skeleton, SkeletonList, TextArea, TextInput } from '@/components/ui'
 import { AppointmentCard } from './AppointmentCard'
+import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { photoUrl } from '@shared/media'
 import { Thumb } from '@/components/photos'
 import { AppointmentSheet } from './AppointmentSheet'
@@ -169,11 +170,10 @@ const ruleOptions: { value: DepositRule; label: string; hint: string }[] = [
 function EditClientSheet({ c, onClose }: { c: Detail; onClose: () => void }) {
   const [name, setName] = useState(c.name)
   const [phone, setPhone] = useState(c.phone)
-  const [bMonth, setBMonth] = useState(c.birthday?.slice(0, 2) ?? '')
-  const [bDay, setBDay] = useState(c.birthday?.slice(3) ?? '')
+  const [bday, setBday] = useState<string | null>(c.birthday)
   const [notes, setNotes] = useState(c.notes ?? '')
   const [rule, setRule] = useState<DepositRule>(c.depositRule)
-  const birthday = bMonth && bDay ? `${bMonth}-${bDay.padStart(2, '0')}` : null
+  const birthday = completeBirthday(bday)
   const save = useAction(() => api(`admin/clients/${c.id}`, { method: 'PATCH', body: { name, phone, birthday, notes, depositRule: rule } }), { success: 'Clienta actualizada', onSuccess: onClose })
   return (
     <Sheet
@@ -193,21 +193,9 @@ function EditClientSheet({ c, onClose }: { c: Detail; onClose: () => void }) {
         <Field label="WhatsApp" htmlFor="ec-phone">
           <TextInput id="ec-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Cumpleaños: mes" htmlFor="ec-bm">
-            <Picker
-              id="ec-bm"
-              label="Mes de cumpleaños"
-              value={bMonth || null}
-              onChange={setBMonth}
-              options={months.map((m, i) => ({ value: String(i + 1).padStart(2, '0'), label: m }))}
-              placeholder="Mes"
-            />
-          </Field>
-          <Field label="Día" htmlFor="ec-bd">
-            <TextInput id="ec-bd" inputMode="numeric" maxLength={2} value={bDay} onChange={e => setBDay(e.target.value.replace(/\D/g, ''))} placeholder="Día" />
-          </Field>
-        </div>
+        <Field label="Cumpleaños" htmlFor="ec-bday">
+          <BirthdayField id="ec-bday" value={bday} onChange={setBday} />
+        </Field>
         <Field label="Abono" htmlFor="ec-rule">
           <Picker id="ec-rule" label="Regla de abono" value={rule} onChange={setRule} options={ruleOptions} />
         </Field>

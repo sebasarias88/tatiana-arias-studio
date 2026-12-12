@@ -1,5 +1,6 @@
 import { firstName, formatLongDate, formatMoney, formatTime } from './format'
-import type { AppointmentServiceLine, BusinessSettings, DepositSettings } from './types'
+import { paymentText } from './payments'
+import type { AppointmentServiceLine, BusinessSettings, DepositSettings, PaymentAccount } from './types'
 
 /** Variables a template can use, with the label shown in the editor. */
 export const messageVariables: Record<string, string> = {
@@ -20,6 +21,7 @@ export interface MessageContext {
   origin: string
   business: BusinessSettings
   deposits?: DepositSettings
+  payments?: PaymentAccount[]
   clientName: string
   appointment?: {
     startsAt: string
@@ -47,7 +49,7 @@ export function renderMessage(template: string, ctx: MessageContext): RenderedMe
     servicios: a ? a.services.map(s => s.name).join(' + ') : null,
     precio: a && a.expectedTotal != null ? formatMoney(a.expectedTotal) : null,
     abono: a && a.depositAmount != null ? formatMoney(a.depositAmount) : null,
-    datos_pago: ctx.deposits?.paymentInstructions?.trim() || null,
+    datos_pago: paymentText(ctx.payments ?? [], ctx.deposits?.paymentInstructions, ctx.origin),
     link_cita: a ? `${ctx.origin}/cita/${a.publicToken}?src=whatsapp` : null,
     link_reservas: `${ctx.origin}/?src=whatsapp`,
     link_resena: ctx.business.googleReviewUrl?.trim() || null,

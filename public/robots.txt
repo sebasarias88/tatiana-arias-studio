@@ -3,3 +3,4 @@ Allow: /
 Disallow: /app
 Disallow: /cita/
 Disallow: /api/
+Disallow: /pagar

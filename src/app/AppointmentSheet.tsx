@@ -14,6 +14,7 @@ import { photoUrl } from '@shared/media'
 import type { AppointmentPhoto } from '@shared/types'
 import { PhotoUploadButton, Thumb } from '@/components/photos'
 import { galleryKey } from './GalleryPage'
+import { ShareQrButton } from './PaymentsPage'
 import { Images, Trash2 } from 'lucide-react'
 import { depositLabel, methodOptions, StatusBadge } from './status'
 
@@ -161,8 +162,17 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
       {/* WhatsApp */}
       <div className="flex flex-col gap-2">
         <p className="px-1 text-sm font-semibold text-muted">WhatsApp</p>
-        {a.status === 'pending' && a.depositRequired && a.depositStatus === 'pending' && (
-          <WhatsAppButton template="depositRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Pedir abono" block sent={sent('depositRequest')} />
+        {a.depositRequired && a.depositStatus === 'pending' && upcoming && (
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <WhatsAppButton template="depositRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Pedir abono" block sent={sent('depositRequest')} />
+            <ShareQrButton text={`Abono para tu cita con Tatiana Arias 💅🏻`} />
+          </div>
+        )}
+        {a.status === 'arrived' && (
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <WhatsAppButton template="paymentRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar datos de pago" block sent={sent('paymentRequest')} />
+            <ShareQrButton text="Datos para pagar — Tatiana Arias 💅🏻" />
+          </div>
         )}
         {upcoming && <WhatsAppButton template="confirm" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar confirmación" block sent={sent('confirm')} />}
         {a.depositStatus === 'received' && upcoming && (
@@ -315,6 +325,10 @@ function Checkout({ a, done }: { a: AppointmentSummary; done: () => void }) {
           </p>
         )}
       </Card>
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <WhatsAppButton template="paymentRequest" phone={a.clientPhone} clientName={a.clientName} appointment={a} label="Enviar datos de pago" variant="secondary" block />
+        <ShareQrButton text="Datos para pagar — Tatiana Arias 💅🏻" />
+      </div>
       {rewardNow && <p className="rounded-2xl bg-sand/30 px-4 py-3 text-sm font-medium">🎁 Esta es la visita #{visits + 1} de {a.clientName}: le toca su premio de fidelidad ({rewardText}).</p>}
       <Field label="Te pagó" htmlFor="co-amount" hint="Puedes cambiarlo si hiciste descuento o cobraste algo extra.">
         <MoneyInput id="co-amount" value={amount} onChange={setAmount} />

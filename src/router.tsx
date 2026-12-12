@@ -16,6 +16,7 @@ function NotFound() {
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Home })
+const payRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pagar', component: lazyRouteComponent(() => import('./public/PayPage'), 'PayPage') })
 const appointmentRoute = createRoute({ getParentRoute: () => rootRoute, path: '/cita/$token', component: lazyRouteComponent(() => import('./public/AppointmentPage'), 'AppointmentPage') })
 
 const appRoute = createRoute({ getParentRoute: () => rootRoute, path: '/app', component: lazyRouteComponent(() => import('./app/AppShell'), 'AppShell') })
@@ -23,12 +24,14 @@ const todayRoute = createRoute({ getParentRoute: () => appRoute, path: '/', comp
 const agendaRoute = createRoute({ getParentRoute: () => appRoute, path: '/agenda', component: lazyRouteComponent(() => import('./app/Agenda'), 'Agenda') })
 const clientsRoute = createRoute({ getParentRoute: () => appRoute, path: '/clientas', component: lazyRouteComponent(() => import('./app/Clients'), 'Clients') })
 const clientRoute = createRoute({ getParentRoute: () => appRoute, path: '/clientas/$id', component: lazyRouteComponent(() => import('./app/ClientDetail'), 'ClientDetail') })
-const moneyRoute = createRoute({ getParentRoute: () => appRoute, path: '/plata', component: lazyRouteComponent(() => import('./app/Money'), 'Money') })
+const moneyRoute = createRoute({ getParentRoute: () => appRoute, path: '/dinero', component: lazyRouteComponent(() => import('./app/Money'), 'Money') })
 const moreRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas', component: lazyRouteComponent(() => import('./app/More'), 'More') })
 const servicesRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/servicios', component: lazyRouteComponent(() => import('./app/ServicesPage'), 'ServicesPage') })
 const galleryRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/galeria', component: lazyRouteComponent(() => import('./app/GalleryPage'), 'GalleryPage') })
 const visitsRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/visitas', component: lazyRouteComponent(() => import('./app/InsightsPages'), 'VisitsPage') })
 const storageRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/almacenamiento', component: lazyRouteComponent(() => import('./app/InsightsPages'), 'StoragePage') })
+const paymentsRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/cuentas', component: lazyRouteComponent(() => import('./app/PaymentsPage'), 'PaymentsPage') })
+const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/notificaciones', component: lazyRouteComponent(() => import('./app/NotificationsPage'), 'NotificationsPage') })
 const hoursRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/horario', component: lazyRouteComponent(() => import('./app/SettingsPages'), 'HoursPage') })
 const bookingRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/reservas', component: lazyRouteComponent(() => import('./app/SettingsPages'), 'BookingPage') })
 const depositsRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/abonos', component: lazyRouteComponent(() => import('./app/SettingsPages'), 'DepositsPage') })
@@ -38,7 +41,7 @@ const businessRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/
 const installRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/instalar', component: lazyRouteComponent(() => import('./app/SettingsPages'), 'InstallPage') })
 const accountRoute = createRoute({ getParentRoute: () => appRoute, path: '/mas/cuenta', component: lazyRouteComponent(() => import('./app/SettingsPages'), 'AccountPage') })
 
-const routeTree = rootRoute.addChildren([homeRoute, appointmentRoute, appRoute.addChildren([todayRoute, agendaRoute, clientsRoute, clientRoute, moneyRoute, moreRoute, servicesRoute, galleryRoute, visitsRoute, storageRoute, hoursRoute, bookingRoute, depositsRoute, messagesRoute, loyaltyRoute, businessRoute, installRoute, accountRoute])])
+const routeTree = rootRoute.addChildren([homeRoute, payRoute, appointmentRoute, appRoute.addChildren([todayRoute, agendaRoute, clientsRoute, clientRoute, moneyRoute, moreRoute, servicesRoute, galleryRoute, visitsRoute, storageRoute, paymentsRoute, notificationsRoute, hoursRoute, bookingRoute, depositsRoute, messagesRoute, loyaltyRoute, businessRoute, installRoute, accountRoute])])
 
 export const router = createRouter({ routeTree, scrollRestoration: true })
 

@@ -46,7 +46,7 @@ export function Money() {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-2">
-        <h1 className="font-display text-4xl font-semibold">Plata</h1>
+        <h1 className="font-display text-4xl font-semibold">Dinero</h1>
         <Button size="sm" variant="soft" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
           Gasto
         </Button>
