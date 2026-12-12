@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock, AtSign, MapPin, MessageCircle, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { capitalize, dayToIso, formatDuration, formatLongDate, formatMoney, formatTime } from '@shared/format'
 import { whatsappUrl } from '@shared/messages'
 import { addMonths, minutesToLabel, monthDays, todayLocal, weekday } from '@shared/time'
-import type { PublicAppointment, PublicCatalog, Service } from '@shared/types'
+import type { GalleryItem, PublicAppointment, PublicCatalog, Service } from '@shared/types'
 import { api, errorMessage } from '@/lib/api'
 import { Button, cx, ErrorBox, Field, Skeleton, TextArea, TextInput } from '@/components/ui'
 import { downloadIcs } from './ics'
-import { gallery, photoSrc, photoSrcSet } from './gallery'
+import { photoSrcSet, photoUrl } from '@shared/media'
+import { observeSections, track } from './track'
 import { Turnstile } from './Turnstile'
 
 const useCatalog = () => useQuery({ queryKey: ['public-catalog'], queryFn: () => api<PublicCatalog>('public/catalog'), staleTime: 60_000 })
@@ -31,13 +32,26 @@ export function Home() {
   const catalog = useCatalog()
   const [booking, setBooking] = useState<string[] | null>(null)
 
+  const rootRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     document.body.style.overflow = booking ? 'hidden' : ''
+    if (booking) track('booking_open')
   }, [booking])
+
+  useEffect(() => {
+    track('page_view')
+  }, [])
+
+  // Sections are observed once the catalog (and therefore every section) is on screen.
+  useEffect(() => {
+    if (!catalog.data || !rootRef.current) return
+    return observeSections(rootRef.current)
+  }, [catalog.data])
 
   const c = catalog.data
   return (
-    <div className="min-h-dvh bg-cream">
+    <div ref={rootRef} className="min-h-dvh bg-cream">
       {/* Hero */}
       <header className="relative overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute -top-32 -left-24 size-96 rounded-full bg-blush/80 blur-3xl" />
@@ -54,7 +68,7 @@ export function Home() {
                 Reservar mi cita
               </Button>
               {c && (
-                <a href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 quiero información para una cita')} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-nude">
+                <a href={whatsappUrl(c.business.whatsapp, 'Hola Tatiana 💅🏻 quiero información para una cita')} onClick={() => track('whatsapp', 'portada')} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-surface px-5 font-semibold ring-1 ring-nude">
                   <MessageCircle className="size-5 text-whatsapp" /> Escribir por WhatsApp
                 </a>
               )}
@@ -80,9 +94,9 @@ export function Home() {
       </header>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 pb-20">
-        <Gallery onBook={() => setBooking([])} />
+        {c ? c.gallery.length > 0 && <Gallery items={c.gallery} onBook={sid => setBooking(sid ? [sid] : [])} /> : <Skeleton className="h-80" />}
 
-        <section aria-labelledby="services-title">
+        <section aria-labelledby="services-title" data-track="servicios">
           <h2 id="services-title" className="font-display text-4xl font-semibold">
             Servicios
           </h2>
@@ -106,7 +120,11 @@ export function Home() {
                     .map(s => (
                       <li key={s.id} className="border-b border-nude/70">
                         <button type="button" onClick={() => setBooking(s.kind === 'service' ? [s.id] : [])} className="group flex w-full items-start justify-between gap-4 py-4 text-left">
-                          <span className="min-w-0">
+                          {(() => {
+                            const ph = c!.gallery.find(g => g.serviceId === s.id)
+                            return ph ? <img src={photoUrl(ph.key, 'thumb')} alt="" width={56} height={70} loading="lazy" className="h-[70px] w-14 shrink-0 rounded-xl object-cover" /> : null
+                          })()}
+                          <span className="min-w-0 flex-1">
                             <span className="block text-lg font-semibold group-hover:text-wine">
                               {s.kind === 'addon' && <span className="text-muted">+ </span>}
                               {s.name}
@@ -126,7 +144,7 @@ export function Home() {
           )}
         </section>
 
-        <section aria-labelledby="studio-title" className="grid items-center gap-8 md:grid-cols-2">
+        <section aria-labelledby="studio-title" data-track="estudio" className="grid items-center gap-8 md:grid-cols-2">
           <img src="/images/studio-960.webp" srcSet="/images/studio-960.webp 960w, /images/studio-1600.webp 1600w" sizes="(min-width: 768px) 480px, 90vw" width={960} height={702} loading="lazy" alt="Estudio de Tatiana Arias: mesa de manicure con lámparas y pared de mármol" className="aspect-[4/3] w-full rounded-card object-cover" />
           <div>
             <h2 id="studio-title" className="font-display text-4xl font-semibold">
@@ -140,7 +158,7 @@ export function Home() {
         </section>
 
         {c && (
-          <section className="grid gap-6 md:grid-cols-2">
+          <section data-track="horario" className="grid gap-6 md:grid-cols-2">
             <div className="rounded-card bg-surface p-6 ring-1 ring-nude/60">
               <h2 className="font-display text-3xl font-semibold">Horario</h2>
               <ul className="mt-4 flex flex-col gap-1.5 text-[15px]">
@@ -172,7 +190,7 @@ export function Home() {
             <a href={`https://instagram.com/${c.business.instagram}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-ink">
               <AtSign className="size-4" /> @{c.business.instagram}
             </a>
-            <a href={whatsappUrl(c.business.whatsapp)} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <a href={whatsappUrl(c.business.whatsapp)} onClick={() => track('whatsapp', 'pie')} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-ink">
               <MessageCircle className="size-4" /> WhatsApp
             </a>
           </div>
@@ -187,7 +205,7 @@ export function Home() {
 
 // ---------------------------------------------------------------- gallery
 
-function Gallery({ onBook }: { onBook: () => void }) {
+function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (serviceId: string | null) => void }) {
   const [open, setOpen] = useState<number | null>(null)
   const photo = open == null ? null : gallery[open]
   useEffect(() => {
@@ -199,9 +217,9 @@ function Gallery({ onBook }: { onBook: () => void }) {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, gallery.length])
   return (
-    <section aria-labelledby="gallery-title">
+    <section aria-labelledby="gallery-title" data-track="trabajos">
       <div className="flex items-end justify-between gap-4">
         <h2 id="gallery-title" className="font-display text-4xl font-semibold">
           Mis trabajos
@@ -212,16 +230,16 @@ function Gallery({ onBook }: { onBook: () => void }) {
       </div>
       <ul className="-mx-6 mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:grid-cols-3">
         {gallery.map((g, i) => (
-          <li key={g.key} className="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto">
-            <button type="button" onClick={() => setOpen(i)} className="group block w-full overflow-hidden rounded-card" aria-label={`Ver foto: ${g.alt}`}>
+          <li key={g.id} className="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto">
+            <button type="button" onClick={() => (setOpen(i), track('gallery_open', g.id))} className="group block w-full overflow-hidden rounded-card" aria-label={`Ver foto${g.caption ? `: ${g.caption}` : ''}`}>
               <img
-                src={photoSrc(g.key, 480)}
+                src={photoUrl(g.key, 'thumb')}
                 srcSet={photoSrcSet(g.key)}
                 sizes="(min-width: 768px) 320px, 68vw"
                 width={480}
                 height={600}
                 loading="lazy"
-                alt={g.alt}
+                alt={g.caption ?? 'Trabajo de Tatiana Arias'}
                 className="aspect-[4/5] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
               />
             </button>
@@ -229,7 +247,7 @@ function Gallery({ onBook }: { onBook: () => void }) {
         ))}
       </ul>
       {photo && (
-        <div role="dialog" aria-modal aria-label={photo.alt} className="fixed inset-0 z-50 flex flex-col bg-ink/90 p-4 backdrop-blur-sm" onClick={e => e.target === e.currentTarget && setOpen(null)}>
+        <div role="dialog" aria-modal aria-label={photo.caption ?? 'Foto'} className="fixed inset-0 z-50 flex flex-col bg-ink/90 p-4 backdrop-blur-sm" onClick={e => e.target === e.currentTarget && setOpen(null)}>
           <div className="flex justify-end">
             <button type="button" aria-label="Cerrar" onClick={() => setOpen(null)} className="grid size-11 place-items-center rounded-full bg-white/10 text-white">
               <X className="size-6" />
@@ -239,20 +257,20 @@ function Gallery({ onBook }: { onBook: () => void }) {
             <button type="button" aria-label="Anterior" onClick={() => setOpen((open! - 1 + gallery.length) % gallery.length)} className="absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white">
               <ChevronLeft className="size-6" />
             </button>
-            <img src={photoSrc(photo.key, 960)} alt={photo.alt} className="max-h-full max-w-full rounded-card object-contain" />
+            <img src={photoUrl(photo.key, 'full')} alt={photo.caption ?? 'Trabajo de Tatiana Arias'} className="max-h-full max-w-full rounded-card object-contain" />
             <button type="button" aria-label="Siguiente" onClick={() => setOpen((open! + 1) % gallery.length)} className="absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white">
               <ChevronRight className="size-6" />
             </button>
           </div>
           <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 pt-4 pb-[env(safe-area-inset-bottom)] text-center">
-            <p className="text-white/85">{photo.alt}</p>
+            {photo.caption && <p className="text-white/85">{photo.caption}</p>}
             <Button
               size="lg"
               block
               icon={<CalendarPlus className="size-5" />}
               onClick={() => {
                 setOpen(null)
-                onBook()
+                onBook(photo.serviceId)
               }}
             >
               Quiero algo así
@@ -270,6 +288,9 @@ type Step = 'services' | 'day' | 'time' | 'details' | 'done'
 
 function BookingFlow({ catalog, initial, onClose }: { catalog: PublicCatalog; initial: string[]; onClose: () => void }) {
   const [step, setStep] = useState<Step>(initial.length ? 'day' : 'services')
+  useEffect(() => {
+    if (initial.length) track('booking_services', initial.join(','))
+  }, [initial])
   const [ids, setIds] = useState<string[]>(initial)
   const [day, setDay] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
@@ -307,8 +328,8 @@ function BookingFlow({ catalog, initial, onClose }: { catalog: PublicCatalog; in
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-xl px-5 pt-2 pb-36">
           {step === 'services' && <ServicesStep catalog={catalog} ids={ids} setIds={setIds} />}
-          {step === 'day' && <DayStep ids={ids} day={day} setDay={d => (setDay(d), setTime(null), setStep('time'))} />}
-          {step === 'time' && day && <TimeStep ids={ids} day={day} time={time} setTime={t => (setTime(t), setStep('details'))} />}
+          {step === 'day' && <DayStep ids={ids} day={day} setDay={d => (track('booking_day', d), setDay(d), setTime(null), setStep('time'))} />}
+          {step === 'time' && day && <TimeStep ids={ids} day={day} time={time} setTime={t => (track('booking_time'), setTime(t), setStep('details'))} />}
           {step === 'details' && time && (
             <DetailsStep
               catalog={catalog}
@@ -318,6 +339,7 @@ function BookingFlow({ catalog, initial, onClose }: { catalog: PublicCatalog; in
               total={total}
               duration={duration}
               onDone={r => {
+                track('booking_done', ids.join(','))
                 setResult(r)
                 setStep('done')
               }}
@@ -340,7 +362,7 @@ function BookingFlow({ catalog, initial, onClose }: { catalog: PublicCatalog; in
                 <span className="text-muted">Elige uno o varios servicios</span>
               )}
             </p>
-            <Button size="lg" disabled={!services.some(s => s.kind === 'service')} onClick={() => setStep('day')}>
+            <Button size="lg" disabled={!services.some(s => s.kind === 'service')} onClick={() => (track('booking_services', ids.join(',')), setStep('day'))}>
               Continuar
             </Button>
           </div>
@@ -621,7 +643,7 @@ function DoneStep({ a, onClose }: { a: PublicAppointment; onClose: () => void })
         </div>
       )}
       <div className="flex w-full flex-col gap-2">
-        <a href={whatsappUrl(a.business.whatsapp, msg)} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-whatsapp px-5 font-semibold text-white">
+        <a href={whatsappUrl(a.business.whatsapp, msg)} onClick={() => track('whatsapp', 'reserva')} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-whatsapp px-5 font-semibold text-white">
           <MessageCircle className="size-5" /> {a.depositRequired ? 'Enviar comprobante a Tatiana' : 'Avisarle a Tatiana'}
         </a>
         <Button

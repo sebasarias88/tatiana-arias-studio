@@ -3,6 +3,8 @@ import { authRoute, getOwner } from './auth'
 import type { Env } from './env'
 import { errorResponse, isSameOrigin, json } from './http'
 import { HttpError } from './lib'
+import { track } from './analytics'
+import { serveMedia } from './media'
 import { publicRoute } from './public'
 
 /**
@@ -10,13 +12,16 @@ import { publicRoute } from './public'
  * the React app is served as free static assets.
  */
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url)
     try {
       if (pathname === '/api/health') {
         const db = await env.DB.prepare('SELECT COUNT(*) AS services FROM services').first<{ services: number }>()
         return json({ ok: true, time: new Date().toISOString(), services: db?.services ?? 0 })
       }
+      if (pathname.startsWith('/media/')) return await serveMedia(request, env, ctx)
+      // Analytics beacon: no Origin check (sendBeacon may omit it); the payload is strictly validated instead.
+      if (pathname === '/api/public/track' && request.method === 'POST') return await track(request, env)
       if (pathname.startsWith('/api/public/')) return await publicRoute(request, env, pathname.slice('/api/public/'.length))
       if (pathname.startsWith('/api/auth/')) {
         if (request.method !== 'GET' && !isSameOrigin(request)) return errorResponse(403, 'Origen no permitido')
