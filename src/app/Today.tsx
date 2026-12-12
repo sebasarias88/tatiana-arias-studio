@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, Cake, Check, Sparkles } from 'lucide-react'
+import { AlertCircle, Cake, Check, Package, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { capitalize, dayToIso, formatLongDate, formatMoney, formatShortDate, firstName } from '@shared/format'
 import { formatPhone } from '@shared/phone'
@@ -156,6 +156,16 @@ export function Today() {
                 ))}
               </Card>
             </section>
+          )}
+
+          {data.lowSupplies.length > 0 && (
+            <Link to="/app/mas/insumos" className="flex items-start gap-3 rounded-card bg-blush px-4 py-3 text-sm">
+              <Package className="mt-0.5 size-5 shrink-0 text-wine" />
+              <span>
+                <strong>Se está acabando:</strong> {data.lowSupplies.map(s => `${s.name} (${s.stock.toLocaleString('es-CO')})`).join(', ')}.{' '}
+                <span className="font-semibold text-wine underline">Ver insumos</span>
+              </span>
+            </Link>
           )}
 
           {(data.missingPrices > 0 || data.unconfirmedDurations > 0) && (

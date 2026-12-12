@@ -583,7 +583,7 @@ route('GET', 'today', async ({ env }) => {
   const day = todayLocal()
   const tomorrow = addDays(day, 1)
   const ts = now()
-  const [pending, todayList, tomorrowList, income, catalog, retouchRows, clients] = await Promise.all([
+  const [pending, todayList, tomorrowList, income, catalog, retouchRows, clients, lowSupplies] = await Promise.all([
     loadAppointments(env.DB, "a.status = 'pending' AND a.ends_at > ?", [ts]),
     loadAppointments(env.DB, "a.starts_at >= ? AND a.starts_at < ? AND a.status != 'cancelled'", [toIso(day, 0), toIso(tomorrow, 0)]),
     loadAppointments(env.DB, "a.starts_at >= ? AND a.starts_at < ? AND a.status IN ('pending','confirmed')", [toIso(tomorrow, 0), toIso(addDays(day, 2), 0)]),
@@ -600,6 +600,7 @@ route('GET', 'today', async ({ env }) => {
       .bind(toIso(addDays(day, -120), 0))
       .all<{ client_id: string; name: string; phone: string; starts_at: string; retouch_days: number; service: string }>(),
     env.DB.prepare('SELECT id, name, phone, birthday FROM clients WHERE birthday IS NOT NULL').all<{ id: string; name: string; phone: string; birthday: string }>(),
+    env.DB.prepare('SELECT id, name, stock, unit FROM supplies WHERE active = 1 AND min_stock > 0 AND stock <= min_stock ORDER BY name COLLATE NOCASE').all<{ id: string; name: string; stock: number; unit: string }>(),
   ])
 
   // Retouch: latest completed visit per client; due within the next 7 days or overdue up to 30, with nothing booked.
@@ -632,6 +633,7 @@ route('GET', 'today', async ({ env }) => {
     retouch: retouch.slice(0, 20),
     missingPrices: active.filter(s => s.price == null).length,
     unconfirmedDurations: active.filter(s => !s.durationConfirmed).length,
+    lowSupplies: lowSupplies.results,
   }
   return json(data)
 })

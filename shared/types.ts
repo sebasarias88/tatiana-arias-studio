@@ -317,6 +317,31 @@ export interface TodayData {
   retouch: { id: string; name: string; phone: string; lastVisit: string; service: string; dueDay: string }[]
   missingPrices: number
   unconfirmedDurations: number
+  lowSupplies: { id: string; name: string; stock: number; unit: string }[]
+}
+
+export interface Supply {
+  id: string
+  name: string
+  unit: string
+  stock: number
+  minStock: number
+  unitCost: number | null
+  notes: string | null
+  /** stock at or below the minimum */
+  low: boolean
+  lastPurchase: string | null
+}
+
+export type SupplyMovementReason = 'purchase' | 'use' | 'adjust'
+
+export interface SupplyMovement {
+  id: string
+  qty: number
+  reason: SupplyMovementReason
+  note: string | null
+  at: string
+  expenseAmount: number | null
 }
 
 export interface CountRow {

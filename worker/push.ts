@@ -113,10 +113,12 @@ export async function scheduled(env: Env, cron: string, at: Date) {
   const day = todayLocal()
   if (hourCo === 7) {
     const list = (await loadAppointments(env.DB, "a.starts_at >= ? AND a.starts_at < ? AND a.status IN ('pending','confirmed')", [toIso(day, 0), toIso(addDays(day, 1), 0)]))
+    const low = (await env.DB.prepare('SELECT name FROM supplies WHERE active = 1 AND min_stock > 0 AND stock <= min_stock ORDER BY name').all<{ name: string }>()).results.map(r => r.name)
+    const lowText = low.length ? ` Se está acabando: ${low.slice(0, 3).join(', ')}${low.length > 3 ? '…' : ''}.` : ''
     if (list.length)
       await sendPush(
         env,
-        { title: `Hoy tienes ${list.length} ${list.length === 1 ? 'cita' : 'citas'} ☀️`, body: `La primera: ${list[0].clientName.split(' ')[0]} a las ${formatTime(list[0].startsAt)}.`, tag: 'morning' },
+        { title: `Hoy tienes ${list.length} ${list.length === 1 ? 'cita' : 'citas'} ☀️`, body: `La primera: ${list[0].clientName.split(' ')[0]} a las ${formatTime(list[0].startsAt)}.${lowText}`, tag: 'morning' },
         'morningSummary',
       )
   }
