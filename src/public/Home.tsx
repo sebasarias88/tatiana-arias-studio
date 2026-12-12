@@ -11,7 +11,7 @@ import { Button, cx, ErrorBox, Field, Skeleton, TextArea, TextInput } from '@/co
 import { downloadIcs } from './ics'
 import { photoSrcSet, photoUrl } from '@shared/media'
 import { observeSections, track } from './track'
-import { Hero, ServicesSection, VisitSection } from './sections'
+import { DesktopNav, Hero, ServicesSection, VisitSection } from './sections'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
 import { PaymentAccounts } from './PaymentAccounts'
 import { Turnstile } from './Turnstile'
@@ -42,10 +42,11 @@ export function Home() {
 
   const c = catalog.data
   return (
-    <div ref={rootRef} className="min-h-dvh bg-cream">
+    <div ref={rootRef} id="top" className="min-h-dvh bg-cream">
+      <DesktopNav catalog={c} onBook={() => setBooking([])} />
       <Hero catalog={c} onBook={() => setBooking([])} />
 
-      <main className="mx-auto mt-12 flex max-w-5xl flex-col gap-16 px-6 pb-20 md:mt-4">
+      <main className="mx-auto mt-12 flex max-w-5xl flex-col gap-16 px-6 pb-20 md:mt-4 lg:mt-0 lg:max-w-7xl lg:gap-32 lg:px-10 lg:pb-32">
         {c ? c.gallery.length > 0 && <Gallery items={c.gallery} onBook={sid => setBooking(sid ? [sid] : [])} /> : <Skeleton className="h-80" />}
 
         {catalog.isError ? (
@@ -54,23 +55,33 @@ export function Home() {
           <ServicesSection catalog={c} loading={catalog.isPending} onBook={sid => setBooking(sid ? [sid] : [])} />
         )}
 
-        <section aria-labelledby="studio-title" data-track="estudio" className="grid items-center gap-8 md:grid-cols-2">
-          <img src="/images/studio-960.webp" srcSet="/images/studio-960.webp 960w, /images/studio-1600.webp 1600w" sizes="(min-width: 768px) 480px, 90vw" width={960} height={702} loading="lazy" alt="Estudio de Tatiana Arias: mesa de manicure con lámparas y pared de mármol" className="aspect-[4/3] w-full rounded-card object-cover" />
+        <section id="estudio" aria-labelledby="studio-title" data-track="estudio" className="grid scroll-mt-24 items-center gap-8 md:grid-cols-2 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
+          <img
+            src="/images/studio-960.webp"
+            srcSet="/images/studio-960.webp 960w, /images/studio-1600.webp 1600w"
+            sizes="(min-width: 1024px) 680px, (min-width: 768px) 480px, 90vw"
+            width={960}
+            height={702}
+            loading="lazy"
+            alt="Estudio de Tatiana Arias: mesa de manicure con lámparas y pared de mármol"
+            className="aspect-[4/3] w-full rounded-card object-cover lg:rounded-[2rem] lg:shadow-xl lg:shadow-wine/10"
+          />
           <div>
-            <h2 id="studio-title" className="font-display text-4xl font-semibold">
+            <p className="hidden text-xs tracking-[0.28em] text-muted uppercase lg:block">El espacio</p>
+            <h2 id="studio-title" className="font-display text-4xl font-semibold lg:mt-3 lg:text-6xl">
               Mi estudio
             </h2>
-            <p className="mt-4 text-[17px] leading-relaxed text-muted">
+            <p className="mt-4 text-[17px] leading-relaxed text-muted lg:mt-6 lg:text-xl lg:leading-relaxed">
               Un espacio tranquilo, limpio y pensado para que te relajes mientras cuido tus manos y tus pies. Cada detalle hecho con amor, para que brilles aún más.
             </p>
-            <p className="mt-3 text-[17px] leading-relaxed text-muted">Pedicure en camilla, comodidad total.</p>
+            <p className="mt-3 text-[17px] leading-relaxed text-muted lg:text-xl">Pedicure en camilla, comodidad total.</p>
           </div>
         </section>
 
         {c && <VisitSection catalog={c} />}
 
         {c?.policies && (
-          <section aria-labelledby="policies-title" className="rounded-card bg-blush/70 p-6 md:p-8">
+          <section aria-labelledby="policies-title" className="rounded-card bg-blush/70 p-6 md:p-8 lg:hidden">
             <h2 id="policies-title" className="font-display text-3xl font-semibold">
               Antes de tu cita
             </h2>
@@ -79,7 +90,7 @@ export function Home() {
         )}
       </main>
 
-      <footer className="border-t border-nude/70 px-6 py-8 text-center text-sm text-muted">
+      <footer className="border-t border-nude/70 px-6 py-8 text-center text-sm text-muted lg:hidden">
         {c && (
           <div className="mb-3 flex justify-center gap-5">
             <a href={`https://instagram.com/${c.business.instagram}`} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-semibold text-ink">
@@ -91,6 +102,70 @@ export function Home() {
           </div>
         )}
         © {new Date().getFullYear()} {c?.business.name ?? 'Tatiana Arias Estudio'}
+      </footer>
+
+      {/* Desktop footer */}
+      <footer className="hidden bg-wine-dark text-white/80 lg:block">
+        <div className="mx-auto grid max-w-7xl grid-cols-[1.4fr_1fr_1fr] gap-16 px-10 pt-20 pb-12">
+          <div>
+            <p className="font-display text-5xl leading-none font-semibold text-white">
+              Tatiana Arias <span className="block font-medium text-blush italic">Estudio</span>
+            </p>
+            <p className="mt-5 max-w-sm text-[17px] leading-relaxed">{c?.business.tagline ?? 'Manos y pies con amor y detalle'}.</p>
+            <button
+              type="button"
+              onClick={() => setBooking([])}
+              disabled={!c}
+              className="mt-7 inline-flex h-13 items-center gap-2 rounded-full bg-white px-7 font-semibold text-wine-dark transition-colors hover:bg-blush disabled:opacity-60"
+            >
+              <CalendarPlus className="size-5" /> Reservar mi cita
+            </button>
+          </div>
+          <div>
+            <p className="text-xs font-semibold tracking-[0.2em] text-white/60 uppercase">Explora</p>
+            <ul className="mt-5 flex flex-col gap-3 text-[15px]">
+              {[
+                ['#trabajos', 'Mis trabajos'],
+                ['#servicios', 'Servicios y precios'],
+                ['#estudio', 'Mi estudio'],
+                ['#ubicacion', 'Horario y ubicación'],
+              ].map(([href, label]) => (
+                <li key={href}>
+                  <a href={href} className="hover:text-white">
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="text-xs font-semibold tracking-[0.2em] text-white/60 uppercase">Contacto</p>
+            {c && (
+              <ul className="mt-5 flex flex-col gap-3 text-[15px]">
+                <li>
+                  <a href={whatsappUrl(c.business.whatsapp)} onClick={() => track('whatsapp', 'pie')} target="_blank" rel="noopener" className="inline-flex items-center gap-2 hover:text-white">
+                    <MessageCircle className="size-4" /> WhatsApp
+                  </a>
+                </li>
+                <li>
+                  <a href={`https://instagram.com/${c.business.instagram}`} target="_blank" rel="noopener" className="inline-flex items-center gap-2 hover:text-white">
+                    <AtSign className="size-4" /> @{c.business.instagram}
+                  </a>
+                </li>
+                <li className="leading-relaxed">
+                  {c.business.address?.trim() && <span className="block">{c.business.address}</span>}
+                  {c.business.city}
+                </li>
+              </ul>
+            )}
+          </div>
+        </div>
+        <div className="mx-auto flex max-w-7xl justify-between border-t border-white/15 px-10 py-6 text-sm text-white/55">
+          <span>
+            © {new Date().getFullYear()} {c?.business.name ?? 'Tatiana Arias Estudio'}
+          </span>
+          <span>Armenia, Quindío · Colombia</span>
+        </div>
       </footer>
 
       {booking && c && <BookingFlow catalog={c} initial={booking} onClose={() => setBooking(null)} />}
@@ -114,46 +189,70 @@ function Gallery({ items: gallery, onBook }: { items: GalleryItem[]; onBook: (se
     return () => removeEventListener('keydown', onKey)
   }, [open, gallery.length])
   return (
-    <section aria-labelledby="gallery-title" data-track="trabajos">
+    <section id="trabajos" aria-labelledby="gallery-title" data-track="trabajos" className="scroll-mt-24">
       <div className="flex items-end justify-between gap-4">
-        <h2 id="gallery-title" className="font-display text-4xl font-semibold">
-          Mis trabajos
-        </h2>
+        <div>
+          <h2 id="gallery-title" className="font-display text-4xl font-semibold lg:text-6xl">
+            Mis trabajos
+          </h2>
+          <p className="mt-3 hidden text-[17px] text-muted lg:block">Toca una foto para verla en grande y reservar algo parecido.</p>
+        </div>
         <a href="https://www.instagram.com/nails_tatiana.arias/" target="_blank" rel="noopener" className="shrink-0 text-sm font-semibold text-wine underline">
           Ver más en Instagram
         </a>
       </div>
-      <ul className="-mx-6 mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+      <ul className="-mx-6 mt-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 lg:mt-10 lg:grid-cols-4 lg:gap-4">
         {gallery.map((g, i) => (
-          <li key={g.id} className="w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto">
-            <button type="button" onClick={() => (setOpen(i), track('gallery_open', g.id))} className="group block w-full overflow-hidden rounded-card" aria-label={`Ver foto${g.caption ? `: ${g.caption}` : ''}`}>
+          <li key={g.id} className={cx('w-[68%] shrink-0 snap-start sm:w-[42%] md:w-auto', i === 0 && 'lg:col-span-2 lg:row-span-2')}>
+            <button
+              type="button"
+              onClick={() => (setOpen(i), track('gallery_open', g.id))}
+              className="group block w-full overflow-hidden rounded-card"
+              aria-label={`Ver foto${g.caption ? `: ${g.caption}` : ''}`}
+            >
               <img
                 src={photoUrl(g.key, 'thumb')}
                 srcSet={photoSrcSet(g.key)}
-                sizes="(min-width: 768px) 320px, 68vw"
+                sizes={i === 0 ? '(min-width: 1024px) 620px, (min-width: 768px) 320px, 68vw' : '(min-width: 1024px) 300px, (min-width: 768px) 320px, 68vw'}
                 width={480}
                 height={600}
                 loading="lazy"
                 alt={g.caption ?? 'Trabajo de Tatiana Arias'}
-                className="aspect-[4/5] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
+                className={cx('aspect-[4/5] w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03]', i === 0 && 'lg:h-full')}
               />
             </button>
           </li>
         ))}
       </ul>
       {photo && (
-        <div role="dialog" aria-modal aria-label={photo.caption ?? 'Foto'} className="fixed inset-0 z-50 flex flex-col bg-ink/90 p-4 backdrop-blur-sm" onClick={e => e.target === e.currentTarget && setOpen(null)}>
+        <div
+          role="dialog"
+          aria-modal
+          aria-label={photo.caption ?? 'Foto'}
+          className="fixed inset-0 z-50 flex flex-col bg-ink/90 p-4 backdrop-blur-sm"
+          onClick={e => e.target === e.currentTarget && setOpen(null)}
+        >
           <div className="flex justify-end">
             <button type="button" aria-label="Cerrar" onClick={() => setOpen(null)} className="grid size-11 place-items-center rounded-full bg-white/10 text-white">
               <X className="size-6" />
             </button>
           </div>
           <div className="relative flex min-h-0 flex-1 items-center justify-center">
-            <button type="button" aria-label="Anterior" onClick={() => setOpen((open! - 1 + gallery.length) % gallery.length)} className="absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white">
+            <button
+              type="button"
+              aria-label="Anterior"
+              onClick={() => setOpen((open! - 1 + gallery.length) % gallery.length)}
+              className="absolute left-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white"
+            >
               <ChevronLeft className="size-6" />
             </button>
             <img src={photoUrl(photo.key, 'full')} alt={photo.caption ?? 'Trabajo de Tatiana Arias'} className="max-h-full max-w-full rounded-card object-contain" />
-            <button type="button" aria-label="Siguiente" onClick={() => setOpen((open! + 1) % gallery.length)} className="absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white">
+            <button
+              type="button"
+              aria-label="Siguiente"
+              onClick={() => setOpen((open! + 1) % gallery.length)}
+              className="absolute right-0 z-10 grid size-11 place-items-center rounded-full bg-white/10 text-white"
+            >
               <ChevronRight className="size-6" />
             </button>
           </div>
@@ -199,70 +298,118 @@ function BookingFlow({ catalog, initial, onClose }: { catalog: PublicCatalog; in
   const back = () => (idx > 0 ? setStep(steps[idx - 1]) : onClose())
 
   return (
-    <div role="dialog" aria-modal aria-label="Reservar cita" className="fixed inset-0 z-50 flex flex-col bg-cream">
-      <header className="flex items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-        {step !== 'done' ? (
-          <button type="button" onClick={back} className="flex h-10 items-center gap-1 rounded-full px-3 font-semibold text-wine" aria-label={idx > 0 ? 'Atrás' : 'Cerrar'}>
-            <ArrowLeft className="size-5" /> {idx > 0 ? 'Atrás' : ''}
-          </button>
-        ) : (
-          <span />
-        )}
-        <p className="font-display text-xl font-semibold">Tatiana Arias</p>
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="grid size-10 place-items-center rounded-full hover:bg-blush">
-          <X className="size-5" />
-        </button>
-      </header>
-      {step !== 'done' && (
-        <div className="mx-auto flex w-full max-w-xl gap-1.5 px-5 pb-3" aria-hidden>
-          {steps.map((s, i) => (
-            <span key={s} className={cx('h-1 flex-1 rounded-full', i <= idx ? 'bg-wine' : 'bg-nude')} />
-          ))}
-        </div>
-      )}
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-xl px-5 pt-2 pb-36">
-          {step === 'services' && <ServicesStep catalog={catalog} ids={ids} setIds={setIds} />}
-          {step === 'day' && <DayStep ids={ids} day={day} setDay={d => (track('booking_day', d), setDay(d), setTime(null), setStep('time'))} />}
-          {step === 'time' && day && <TimeStep ids={ids} day={day} time={time} setTime={t => (track('booking_time'), setTime(t), setStep('details'))} />}
-          {step === 'details' && time && (
-            <DetailsStep
-              catalog={catalog}
-              ids={ids}
-              time={time}
-              services={services}
-              total={total}
-              duration={duration}
-              onDone={r => {
-                track('booking_done', ids.join(','))
-                setResult(r)
-                setStep('done')
-              }}
-              onTaken={() => setStep('time')}
-            />
+    <div role="dialog" aria-modal aria-label="Reservar cita" className="fixed inset-0 z-50 flex flex-col bg-cream lg:items-center lg:justify-center lg:bg-ink/45 lg:p-8 lg:backdrop-blur-sm">
+      <div className="flex min-h-0 flex-1 flex-col lg:h-[min(52rem,100%)] lg:w-full lg:max-w-5xl lg:flex-none lg:flex-row lg:overflow-hidden lg:rounded-[2rem] lg:bg-cream lg:shadow-2xl">
+        {/* Desktop: the booking so far, always in view */}
+        <aside className="hidden w-80 shrink-0 flex-col bg-blush/60 p-8 lg:flex" aria-label="Tu cita">
+          <p className="font-display text-3xl leading-none font-semibold">
+            Tatiana Arias <span className="block text-2xl font-medium text-wine italic">Estudio</span>
+          </p>
+          <p className="mt-10 text-xs font-semibold tracking-[0.2em] text-muted uppercase">Tu cita</p>
+          <dl className="mt-4 flex flex-col gap-5 text-[15px]">
+            <div>
+              <dt className="text-sm text-muted">Servicios</dt>
+              <dd className="mt-1 font-semibold">{services.length ? services.map(sv => sv.name).join(' + ') : 'Sin elegir'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Día</dt>
+              <dd className="mt-1 font-semibold">{day ? capitalize(formatLongDate(dayToIso(day))) : '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">Hora</dt>
+              <dd className="mt-1 font-semibold">{time ? formatTime(time) : '—'}</dd>
+            </div>
+            {services.length > 0 && (
+              <div>
+                <dt className="text-sm text-muted">Total aproximado</dt>
+                <dd className="mt-1 font-semibold">
+                  {formatMoney(total)} <span className="font-normal text-muted">· {formatDuration(duration)}</span>
+                </dd>
+              </div>
+            )}
+          </dl>
+          <ol className="mt-auto flex flex-col gap-2 text-sm">
+            {['Servicios', 'Día', 'Hora', 'Tus datos'].map((label, i) => (
+              <li key={label} className={cx('flex items-center gap-2.5', step === 'done' || i < idx ? 'text-ink' : i === idx ? 'font-semibold text-wine' : 'text-muted')}>
+                <span
+                  className={cx(
+                    'grid size-6 place-items-center rounded-full text-xs font-semibold',
+                    step === 'done' || i < idx ? 'bg-wine text-white' : i === idx ? 'ring-2 ring-wine' : 'ring-1 ring-nude',
+                  )}
+                >
+                  {step === 'done' || i < idx ? <Check className="size-3.5" /> : i + 1}
+                </span>
+                {label}
+              </li>
+            ))}
+          </ol>
+        </aside>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <header className="flex items-center justify-between gap-2 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+            {step !== 'done' ? (
+              <button type="button" onClick={back} className="flex h-10 items-center gap-1 rounded-full px-3 font-semibold text-wine" aria-label={idx > 0 ? 'Atrás' : 'Cerrar'}>
+                <ArrowLeft className="size-5" /> {idx > 0 ? 'Atrás' : ''}
+              </button>
+            ) : (
+              <span />
+            )}
+            <p className="font-display text-xl font-semibold lg:invisible">Tatiana Arias</p>
+            <button type="button" onClick={onClose} aria-label="Cerrar" className="grid size-10 place-items-center rounded-full hover:bg-blush">
+              <X className="size-5" />
+            </button>
+          </header>
+          {step !== 'done' && (
+            <div className="mx-auto flex w-full max-w-xl gap-1.5 px-5 pb-3" aria-hidden>
+              {steps.map((s, i) => (
+                <span key={s} className={cx('h-1 flex-1 rounded-full', i <= idx ? 'bg-wine' : 'bg-nude')} />
+              ))}
+            </div>
           )}
-          {step === 'done' && result && <DoneStep a={result} onClose={onClose} />}
+          <div className="flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-xl px-5 pt-2 pb-36">
+              {step === 'services' && <ServicesStep catalog={catalog} ids={ids} setIds={setIds} />}
+              {step === 'day' && <DayStep ids={ids} day={day} setDay={d => (track('booking_day', d), setDay(d), setTime(null), setStep('time'))} />}
+              {step === 'time' && day && <TimeStep ids={ids} day={day} time={time} setTime={t => (track('booking_time'), setTime(t), setStep('details'))} />}
+              {step === 'details' && time && (
+                <DetailsStep
+                  catalog={catalog}
+                  ids={ids}
+                  time={time}
+                  services={services}
+                  total={total}
+                  duration={duration}
+                  onDone={r => {
+                    track('booking_done', ids.join(','))
+                    setResult(r)
+                    setStep('done')
+                  }}
+                  onTaken={() => setStep('time')}
+                />
+              )}
+              {step === 'done' && result && <DoneStep a={result} onClose={onClose} />}
+            </div>
+          </div>
+          {step === 'services' && (
+            <footer className="fixed inset-x-0 bottom-0 lg:absolute border-t border-nude/70 bg-cream/95 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+              <div className="mx-auto flex max-w-xl items-center gap-4">
+                <p className="flex-1 text-sm">
+                  {services.length ? (
+                    <>
+                      <strong className="text-base">{formatMoney(total)}</strong>
+                      <span className="block text-muted">{formatDuration(duration)} aprox.</span>
+                    </>
+                  ) : (
+                    <span className="text-muted">Elige uno o varios servicios</span>
+                  )}
+                </p>
+                <Button size="lg" disabled={!services.some(s => s.kind === 'service')} onClick={() => (track('booking_services', ids.join(',')), setStep('day'))}>
+                  Continuar
+                </Button>
+              </div>
+            </footer>
+          )}
         </div>
       </div>
-      {step === 'services' && (
-        <footer className="fixed inset-x-0 bottom-0 border-t border-nude/70 bg-cream/95 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
-          <div className="mx-auto flex max-w-xl items-center gap-4">
-            <p className="flex-1 text-sm">
-              {services.length ? (
-                <>
-                  <strong className="text-base">{formatMoney(total)}</strong>
-                  <span className="block text-muted">{formatDuration(duration)} aprox.</span>
-                </>
-              ) : (
-                <span className="text-muted">Elige uno o varios servicios</span>
-              )}
-            </p>
-            <Button size="lg" disabled={!services.some(s => s.kind === 'service')} onClick={() => (track('booking_services', ids.join(',')), setStep('day'))}>
-              Continuar
-            </Button>
-          </div>
-        </footer>
-      )}
     </div>
   )
 }
@@ -318,7 +465,10 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
   const [month, setMonth] = useState((day ?? today).slice(0, 7))
   const [waitMode, setWaitMode] = useState(false)
   const [waitDay, setWaitDay] = useState<string | null>(null)
-  const q = useQuery({ queryKey: ['public-month', month, ids.join(',')], queryFn: () => api<{ first: string; last: string; days: Record<string, number>; full: string[] }>(`public/month?month=${month}&services=${ids.join(',')}`) })
+  const q = useQuery({
+    queryKey: ['public-month', month, ids.join(',')],
+    queryFn: () => api<{ first: string; last: string; days: Record<string, number>; full: string[] }>(`public/month?month=${month}&services=${ids.join(',')}`),
+  })
   const full = new Set(q.data?.full ?? [])
   const days = monthDays(month)
   const lead = (weekday(days[0]) + 6) % 7
@@ -332,11 +482,23 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
       <StepTitle title="Elige el día" hint={waitMode ? 'Toca el día lleno que quieres (los de borde punteado).' : 'Solo se pueden tocar los días con espacio.'} />
       <div className="rounded-card bg-surface p-4 ring-1 ring-nude/60">
         <div className="mb-3 flex items-center justify-between">
-          <button type="button" aria-label="Mes anterior" disabled={!canPrev} onClick={() => setMonth(addMonths(month, -1))} className="grid size-10 place-items-center rounded-full hover:bg-blush disabled:opacity-30">
+          <button
+            type="button"
+            aria-label="Mes anterior"
+            disabled={!canPrev}
+            onClick={() => setMonth(addMonths(month, -1))}
+            className="grid size-10 place-items-center rounded-full hover:bg-blush disabled:opacity-30"
+          >
             <ChevronLeft className="size-5" />
           </button>
           <p className="font-semibold">{label}</p>
-          <button type="button" aria-label="Mes siguiente" disabled={!canNext} onClick={() => setMonth(addMonths(month, 1))} className="grid size-10 place-items-center rounded-full hover:bg-blush disabled:opacity-30">
+          <button
+            type="button"
+            aria-label="Mes siguiente"
+            disabled={!canNext}
+            onClick={() => setMonth(addMonths(month, 1))}
+            className="grid size-10 place-items-center rounded-full hover:bg-blush disabled:opacity-30"
+          >
             <ChevronRight className="size-5" />
           </button>
         </div>
@@ -363,7 +525,13 @@ function DayStep({ ids, day, setDay }: { ids: string[]; day: string | null; setD
                 className={cx(
                   'grid aspect-square place-items-center rounded-full text-[15px] font-semibold transition-colors',
                   q.isPending && 'motion-safe:animate-pulse',
-                  d === day ? 'bg-wine text-white' : free ? 'bg-blush text-wine hover:bg-nude' : waitable ? 'text-wine outline-[1.5px] -outline-offset-4 outline-wine/60 outline-dashed hover:bg-blush/60' : 'text-muted/45',
+                  d === day
+                    ? 'bg-wine text-white'
+                    : free
+                      ? 'bg-blush text-wine hover:bg-nude'
+                      : waitable
+                        ? 'text-wine outline-[1.5px] -outline-offset-4 outline-wine/60 outline-dashed hover:bg-blush/60'
+                        : 'text-muted/45',
                 )}
               >
                 {Number(d.slice(8))}
@@ -421,7 +589,12 @@ function TimeStep({ ids, day, time, setTime }: { ids: string[]; day: string; tim
             <p className="mb-2 text-sm font-semibold text-muted">{g.label}</p>
             <div className="grid grid-cols-3 gap-2">
               {g.list.map(s => (
-                <button key={s} type="button" onClick={() => setTime(s)} className={cx('h-12 rounded-full text-[15px] font-semibold ring-1', time === s ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude hover:bg-blush')}>
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setTime(s)}
+                  className={cx('h-12 rounded-full text-[15px] font-semibold ring-1', time === s ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude hover:bg-blush')}
+                >
                   {formatTime(s)}
                 </button>
               ))}
@@ -435,8 +608,25 @@ function TimeStep({ ids, day, time, setTime }: { ids: string[]; day: string; tim
   )
 }
 
-
-function DetailsStep({ catalog, ids, time, services, total, duration, onDone, onTaken }: { catalog: PublicCatalog; ids: string[]; time: string; services: Service[]; total: number | null; duration: number; onDone: (a: PublicAppointment) => void; onTaken: () => void }) {
+function DetailsStep({
+  catalog,
+  ids,
+  time,
+  services,
+  total,
+  duration,
+  onDone,
+  onTaken,
+}: {
+  catalog: PublicCatalog
+  ids: string[]
+  time: string
+  services: Service[]
+  total: number | null
+  duration: number
+  onDone: (a: PublicAppointment) => void
+  onTaken: () => void
+}) {
   const [name, setName] = useState(() => localStorage.getItem('tae-name') ?? '')
   const [phone, setPhone] = useState(() => localStorage.getItem('tae-phone') ?? '')
   const [birthday, setBirthday] = useState<string | null>(null)
@@ -495,7 +685,16 @@ function DetailsStep({ catalog, ids, time, services, total, duration, onDone, on
           <TextArea id="bk-note" value={note} onChange={e => setNote(e.target.value)} placeholder="Ej.: quiero un diseño como el de una foto de Instagram" />
         </Field>
         {/* Honeypot: invisible for people, bots fill it. */}
-        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden value={website} onChange={e => setWebsite(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden
+          value={website}
+          onChange={e => setWebsite(e.target.value)}
+          className="absolute -left-[9999px] h-0 w-0 opacity-0"
+        />
         {catalog.policies && (
           <label className="flex items-start gap-3 rounded-2xl bg-blush/70 px-4 py-3 text-sm">
             <input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} className="mt-0.5 size-5 accent-wine" />
@@ -531,7 +730,8 @@ function DoneStep({ a, onClose }: { a: PublicAppointment; onClose: () => void })
       <div>
         <h2 className="font-display text-4xl font-semibold">¡Listo, {a.clientName}!</h2>
         <p className="mt-2 text-muted">
-          Tu cita quedó para el <strong className="text-ink">{formatLongDate(a.startsAt)}</strong> a las <strong className="text-ink">{formatTime(a.startsAt)}</strong>. Tatiana te confirma por WhatsApp.
+          Tu cita quedó para el <strong className="text-ink">{formatLongDate(a.startsAt)}</strong> a las <strong className="text-ink">{formatTime(a.startsAt)}</strong>. Tatiana te confirma por
+          WhatsApp.
         </p>
       </div>
       {a.depositRequired && (
@@ -550,7 +750,13 @@ function DoneStep({ a, onClose }: { a: PublicAppointment; onClose: () => void })
         </div>
       )}
       <div className="flex w-full flex-col gap-2">
-        <a href={whatsappUrl(a.business.whatsapp, msg)} onClick={() => track('whatsapp', 'reserva')} target="_blank" rel="noopener" className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-whatsapp px-5 font-semibold text-white">
+        <a
+          href={whatsappUrl(a.business.whatsapp, msg)}
+          onClick={() => track('whatsapp', 'reserva')}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex h-13 items-center justify-center gap-2 rounded-full bg-whatsapp px-5 font-semibold text-white"
+        >
           <MessageCircle className="size-5" /> {a.depositRequired ? 'Enviar comprobante a Tatiana' : 'Avisarle a Tatiana'}
         </a>
         <Button
