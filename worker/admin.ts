@@ -417,6 +417,51 @@ route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
   return json(await getAppointment(env.DB, current.id))
 })
 
+/**
+ * Change what was done in an appointment (e.g. the client asked for one more service while she was
+ * there). Works before, during and after the appointment: no availability check, only the end time
+ * and total move. On a closed (completed) appointment the extra money can be charged in the same step;
+ * it counts on the appointment's day.
+ */
+route('POST', 'appointments/([\\w-]+)/services', async ({ request, env, params }) => {
+  const current = await getAppointment(env.DB, params[0])
+  if (current.status === 'cancelled' || current.status === 'no_show') fail(400, 'Esta cita está cancelada; reactívala primero')
+  const b = await readBody<{ serviceIds: string[]; customServices: CustomServiceInput[]; extraPayment: { amount: number; method: PaymentMethod } | null }>(request)
+  const services = await bookingServices(env.DB, b.serviceIds, b.customServices)
+  if (!services.length) fail(400, 'Elige al menos un servicio')
+  const ctx = await loadScheduleContext(env.DB)
+  const ts = now()
+  const end = new Date(new Date(current.startsAt).getTime() + (totalDuration(services) + ctx.settings.booking.bufferMin) * 60_000).toISOString()
+  const stmts: D1PreparedStatement[] = [
+    env.DB.prepare('DELETE FROM appointment_services WHERE appointment_id = ?').bind(current.id),
+    ...services.map((s, i) =>
+      env.DB.prepare('INSERT INTO appointment_services (appointment_id, service_id, name, kind, price, duration_min, sort) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(current.id, s.id, s.name, s.kind, s.price, s.durationMin, i),
+    ),
+    env.DB.prepare('UPDATE appointments SET ends_at = ?, expected_total = ?, updated_at = ? WHERE id = ?').bind(end, totalPrice(services), ts, current.id),
+  ]
+  if (b.extraPayment) {
+    if (current.status !== 'completed' || current.complimentary) fail(400, 'El cobro extra es solo para citas ya cobradas')
+    const amount = int(b.extraPayment.amount)
+    const method = b.extraPayment.method
+    if (amount == null || amount <= 0 || amount > 10_000_000 || !METHODS.includes(method)) fail(400, 'Escribe cuánto te pagó de más y cómo')
+    const paidAt = localDay(current.startsAt) < todayLocal() ? current.startsAt : ts
+    stmts.push(
+      env.DB.prepare("INSERT INTO payments (id, appointment_id, client_id, kind, amount, tip, method, note, paid_at, created_at) VALUES (?, ?, ?, 'service', ?, 0, ?, ?, ?, ?)").bind(
+        uid(),
+        current.id,
+        current.clientId,
+        amount,
+        method,
+        'Servicio agregado',
+        paidAt,
+        ts,
+      ),
+    )
+  }
+  await env.DB.batch(stmts)
+  return json(await getAppointment(env.DB, current.id))
+})
+
 const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
   pending: ['confirmed', 'cancelled'],
   confirmed: ['arrived', 'no_show', 'cancelled', 'pending'],
