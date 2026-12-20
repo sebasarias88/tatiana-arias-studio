@@ -11,8 +11,17 @@ export function normalizePhone(input: string): string | null {
   return null
 }
 
+/**
+ * Family members can share one WhatsApp (a girl who uses her mother's number). The first client keeps
+ * the plain number; the others are stored as "<number>-2", "<number>-3"… so each stays a separate client.
+ * contactPhone() is the real WhatsApp number to write to.
+ */
+export const contactPhone = (phone: string) => phone.split('-')[0]
+export const isSharedPhone = (phone: string) => phone.includes('-')
+
 /** "573212101352" → "321 210 1352" (Colombian) or "+<digits>" otherwise. */
 export function formatPhone(phone: string): string {
+  phone = contactPhone(phone)
   const m = /^57(3\d{2})(\d{3})(\d{4})$/.exec(phone)
   return m ? `${m[1]} ${m[2]} ${m[3]}` : `+${phone}`
 }

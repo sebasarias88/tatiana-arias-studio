@@ -10,6 +10,7 @@
     "typecheck": "tsc -b && tsc -p worker",
     "deploy": "pnpm build && wrangler deploy",
     "setup:push": "node scripts/setup-push.mjs",
+    "reset:login": "node scripts/reset-login.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate": "wrangler d1 migrations apply DB --remote"
   },

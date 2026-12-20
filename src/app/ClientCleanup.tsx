@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Check, Merge, Trash2, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { formatShortDate } from '@shared/format'
-import { formatPhone } from '@shared/phone'
+import { contactPhone, formatPhone } from '@shared/phone'
 import type { ClientDetail, ClientListItem } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useClients } from '@/lib/queries'
@@ -168,7 +168,7 @@ function MergeSheet({ open, client, onClose }: { open: boolean; client: ClientDe
         {source && (
           <Card className="text-sm">
             Las citas, fotos y pagos de <strong>{source.name}</strong> pasan a <strong>{client.name}</strong>, y {source.name} se borra.
-            {source.phone !== client.phone && (
+            {contactPhone(source.phone) !== contactPhone(client.phone) && (
               <>
                 {' '}
                 Su número {formatPhone(source.phone)} queda anotado en las notas.

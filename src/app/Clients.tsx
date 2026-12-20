@@ -9,6 +9,7 @@ import { api } from '@/lib/api'
 import { useAction, useClients } from '@/lib/queries'
 import { DuplicatesCard } from './ClientCleanup'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
+import { SharedPhoneNotice, useSharedPhone } from '@/components/SharedPhone'
 import { Button, cx, EmptyState, ErrorBox, Field, Sheet, SkeletonList, TextInput } from '@/components/ui'
 
 type Filter = 'all' | 'frequent' | 'new' | 'inactive' | 'birthday'
@@ -126,10 +127,13 @@ function NewClientSheet({ open, onClose }: { open: boolean; onClose: () => void 
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [birthday, setBirthday] = useState<string | null>(null)
-  const create = useAction(() => api('admin/clients', { body: { name, phone, birthday: completeBirthday(birthday) } }), {
+  const shared = useSharedPhone()
+  const create = useAction((sharePhone: boolean) => api('admin/clients', { body: { name, phone, birthday: completeBirthday(birthday), sharePhone } }), {
     success: 'Clienta guardada',
     invalidate: [['clients']],
+    onError: shared.handle,
     onSuccess: () => {
+      shared.reset()
       setName('')
       setPhone('')
       setBirthday(null)
@@ -142,7 +146,7 @@ function NewClientSheet({ open, onClose }: { open: boolean; onClose: () => void 
       onClose={onClose}
       title="Nueva clienta"
       footer={
-        <Button block size="lg" loading={create.isPending} onClick={() => create.mutate(undefined)}>
+        <Button block size="lg" loading={create.isPending && !create.variables} onClick={() => create.mutate(false)}>
           Guardar
         </Button>
       }
@@ -152,8 +156,19 @@ function NewClientSheet({ open, onClose }: { open: boolean; onClose: () => void 
           <TextInput id="new-name" value={name} onChange={e => setName(e.target.value)} autoComplete="off" />
         </Field>
         <Field label="WhatsApp" htmlFor="new-phone" hint="10 dígitos, ej. 300 123 4567">
-          <TextInput id="new-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="off" />
+          <TextInput
+            id="new-phone"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={e => {
+              setPhone(e.target.value)
+              shared.reset()
+            }}
+            autoComplete="off"
+          />
         </Field>
+        {shared.conflict && <SharedPhoneNotice message={shared.conflict} loading={create.isPending && !!create.variables} onConfirm={() => create.mutate(true)} />}
         <Field label="Cumpleaños (opcional)" htmlFor="new-bday" hint="Te aviso esa semana para que la felicites 🎂">
           <BirthdayField id="new-bday" value={birthday} onChange={setBirthday} />
         </Field>

@@ -34,7 +34,7 @@ export const useMoney = (from: string, to: string) => useQuery({ queryKey: keys.
  * Mutation that refreshes everything that may show the changed data before it resolves,
  * so the spinner stays until the screen already shows the new value.
  */
-export function useAction<TVars, TResult = unknown>(fn: (v: TVars) => Promise<TResult>, opts: { success?: string | ((r: TResult) => string); invalidate?: QueryKey[]; onSuccess?: (r: TResult, v: TVars) => void } = {}) {
+export function useAction<TVars, TResult = unknown>(fn: (v: TVars) => Promise<TResult>, opts: { success?: string | ((r: TResult) => string); invalidate?: QueryKey[]; onSuccess?: (r: TResult, v: TVars) => void; onError?: (e: unknown) => boolean } = {}) {
   const qc = useQueryClient()
   const toast = useToast()
   return useMutation({
@@ -45,7 +45,9 @@ export function useAction<TVars, TResult = unknown>(fn: (v: TVars) => Promise<TR
       if (opts.success) toast(typeof opts.success === 'function' ? opts.success(r) : opts.success)
       opts.onSuccess?.(r, v)
     },
-    onError: e => toast(errorMessage(e), 'error'),
+    onError: e => {
+      if (!opts.onError?.(e)) toast(errorMessage(e), 'error')
+    },
   })
 }
 
