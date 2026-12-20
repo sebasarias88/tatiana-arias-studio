@@ -1,4 +1,4 @@
-import { formatPhone, normalizePhone, searchKey } from '../shared/phone'
+import { contactPhone, formatPhone, normalizePhone, searchKey } from '../shared/phone'
 import { parseCoords } from '../shared/maps'
 import { defaultSettings, settingKeys } from '../shared/settings'
 import { addDays, daysBetween, isValidDay, localDay, toIso, todayLocal } from '../shared/time'
@@ -292,11 +292,13 @@ route('GET', 'appointments/upcoming', async ({ env }) =>
 route('GET', 'appointments/([\\w-]+)', async ({ env, params }) => json(await getAppointment(env.DB, params[0])))
 
 route('POST', 'appointments', async ({ request, env }) => {
-  const b = await readBody<{ clientId: string; serviceIds: string[]; customServices: CustomServiceInput[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean; complimentary: boolean }>(request)
+  const b = await readBody<{ clientId: string; serviceIds: string[]; customServices: CustomServiceInput[]; startsAt: string; note: string; confirmed: boolean; deposit: { required: boolean; amount: number | null } | null; force: boolean; complimentary: boolean; past: { amount: number; method: PaymentMethod } | null }>(request)
   const client = await env.DB.prepare('SELECT id, deposit_rule FROM clients WHERE id = ?').bind(String(b.clientId)).first<{ id: string; deposit_rule: string }>()
   if (!client) fail(400, 'Elige o crea la clienta')
   const ctx = await loadScheduleContext(env.DB)
   const services = await bookingServices(env.DB, b.serviceIds, b.customServices)
+  // An appointment that already happened (registered afterwards), with what she was paid.
+  if (b.past) return json(await createPastAppointment(env.DB, ctx, client!, services, b))
   const appointment = await createAppointment(env.DB, ctx, {
     clientId: client!.id,
     clientRule: client!.deposit_rule as 'inherit',
@@ -317,6 +319,54 @@ route('POST', 'appointments', async ({ request, env }) => {
   }
   return json(appointment)
 })
+
+/**
+ * Registers an appointment that already happened (e.g. yesterday's walk-in, written down today).
+ * It is saved as completed, with its payment dated on the day of the appointment so the money
+ * lands in the right day/month. No availability check: it already happened.
+ */
+async function createPastAppointment(
+  db: D1Database,
+  ctx: Awaited<ReturnType<typeof loadScheduleContext>>,
+  client: { id: string; deposit_rule: string },
+  services: Service[],
+  b: { startsAt?: string; note?: string; complimentary?: boolean; past?: { amount: number; method: PaymentMethod } | null },
+) {
+  const start = new Date(String(b.startsAt))
+  if (Number.isNaN(start.getTime())) fail(400, 'Hora no válida')
+  if (start.getTime() > Date.now() + 60_000) fail(400, 'Esa hora aún no ha llegado. Para una cita futura usa "Agendar".')
+  if (Date.now() - start.getTime() > 400 * 86_400_000) fail(400, 'Solo puedes registrar citas de los últimos 12 meses')
+  const amount = b.complimentary ? 0 : int(b.past?.amount)
+  const method = b.past?.method as PaymentMethod
+  if (!b.complimentary && (amount == null || amount < 0 || !METHODS.includes(method))) fail(400, 'Escribe cuánto te pagó y cómo')
+
+  const appointment = await createAppointment(db, ctx, {
+    clientId: client.id,
+    clientRule: client.deposit_rule as 'inherit',
+    services,
+    startsAt: start.toISOString(),
+    source: 'admin',
+    status: 'confirmed',
+    clientNote: null,
+    internalNote: str(b.note, 1000),
+    deposit: { required: false, amount: null },
+    allowOverlap: true,
+    ignoreHours: true,
+  })
+  const paidAt = start.toISOString()
+  const doneAt = new Date(start.getTime() + totalDuration(services) * 60_000).toISOString()
+  const stmts = [
+    db.prepare("UPDATE appointments SET status = 'completed', confirmed_at = ?, completed_at = ?, complimentary = ? WHERE id = ?").bind(paidAt, doneAt, b.complimentary ? 1 : 0, appointment.id),
+  ]
+  if (!b.complimentary)
+    stmts.push(
+      db
+        .prepare("INSERT INTO payments (id, appointment_id, client_id, kind, amount, tip, method, note, paid_at, created_at) VALUES (?, ?, ?, 'service', ?, 0, ?, NULL, ?, ?)")
+        .bind(uid(), appointment.id, client.id, amount, method, paidAt, now()),
+    )
+  await db.batch(stmts)
+  return getAppointment(db, appointment.id)
+}
 
 route('PATCH', 'appointments/([\\w-]+)', async ({ request, env, params }) => {
   const current = await getAppointment(env.DB, params[0])
@@ -459,6 +509,8 @@ route('POST', 'appointments/([\\w-]+)/checkout', async ({ request, env, params }
   const tip = int(b.tip) ?? 0
   if (tip < 0) fail(400, 'Propina no válida')
   const ts = now()
+  // Charged on a later day (she forgot to close it): the money counts on the appointment's day.
+  const paidAt = localDay(current.startsAt) < todayLocal() ? current.startsAt : ts
   const stmts = parts
     .filter(p => p.amount > 0 || parts.length === 1)
     .map((p, i) =>
@@ -470,7 +522,7 @@ route('POST', 'appointments/([\\w-]+)/checkout', async ({ request, env, params }
         i === 0 ? tip : 0,
         p.method,
         str(b.note, 300),
-        ts,
+        paidAt,
         ts,
       ),
     )
@@ -534,11 +586,29 @@ const clientFields = (b: Record<string, unknown>) => {
   return out
 }
 
+/**
+ * A number already used by another client: refused unless Tatiana confirms they share it
+ * (family). Then this client gets "<number>-N", a separate record with the same WhatsApp.
+ */
+async function phoneForClient(db: D1Database, phone: string, share: boolean, exceptId?: string): Promise<string> {
+  const { results } = await db
+    .prepare('SELECT id, name, phone FROM clients WHERE (phone = ? OR phone LIKE ?) AND id != ? ORDER BY phone')
+    .bind(phone, `${phone}-%`, exceptId ?? '')
+    .all<{ id: string; name: string; phone: string }>()
+  if (!results.length) return phone
+  if (!share) fail(409, `Ese WhatsApp ya es de ${results[0].name}`)
+  const used = new Set(results.map(r => r.phone))
+  if (!used.has(phone)) return phone
+  let n = 2
+  while (used.has(`${phone}-${n}`)) n++
+  return `${phone}-${n}`
+}
+
 route('POST', 'clients', async ({ request, env }) => {
-  const f = clientFields(await readBody<Record<string, unknown>>(request))
+  const body = await readBody<Record<string, unknown>>(request)
+  const f = clientFields(body)
   if (!f.name || !f.phone) fail(400, 'Escribe el nombre y el WhatsApp')
-  const existing = await env.DB.prepare('SELECT id, name FROM clients WHERE phone = ?').bind(f.phone).first<{ id: string; name: string }>()
-  if (existing) fail(409, `Ese número ya es de ${existing.name}`)
+  f.phone = await phoneForClient(env.DB, f.phone as string, body.sharePhone === true)
   const id = uid()
   const cols = { id, ...f, search: searchKey(`${f.name} ${f.phone}`), source: 'admin', created_at: now(), updated_at: now() }
   const keys = Object.keys(cols)
@@ -594,13 +664,13 @@ route('GET', 'clients/([\\w-]+)', async ({ env, params }) => {
 })
 
 route('PATCH', 'clients/([\\w-]+)', async ({ request, env, params }) => {
-  const f = clientFields(await readBody<Record<string, unknown>>(request))
+  const body = await readBody<Record<string, unknown>>(request)
+  const f = clientFields(body)
   const row = await env.DB.prepare('SELECT name, phone FROM clients WHERE id = ?').bind(params[0]).first<{ name: string; phone: string }>()
   if (!row) fail(404, 'Clienta no encontrada')
-  if (f.phone && f.phone !== row!.phone) {
-    const other = await env.DB.prepare('SELECT name FROM clients WHERE phone = ? AND id != ?').bind(f.phone, params[0]).first<{ name: string }>()
-    if (other) fail(409, `Ese número ya es de ${other.name}`)
-  }
+  if (f.phone && f.phone === contactPhone(row!.phone))
+    delete f.phone // same WhatsApp: keep the stored form
+  else if (f.phone) f.phone = await phoneForClient(env.DB, f.phone as string, body.sharePhone === true, params[0])
   if (!Object.keys(f).length) return json({ ok: true })
   f.search = searchKey(`${f.name ?? row!.name} ${f.phone ?? row!.phone}`)
   f.updated_at = now()
@@ -658,7 +728,7 @@ route('POST', 'clients/([\\w-]+)/merge', async ({ request, env, params }) => {
   if (!target || !source) fail(404, 'Clienta no encontrada')
   const t = toClient(target!)
   const src = toClient(source!)
-  const notes = [t.notes, src.notes, src.phone !== t.phone ? `Otro número: ${formatPhone(src.phone)}` : null].filter(Boolean).join('\n').slice(0, 2000) || null
+  const notes = [t.notes, src.notes, contactPhone(src.phone) !== contactPhone(t.phone) ? `Otro número: ${formatPhone(src.phone)}` : null].filter(Boolean).join('\n').slice(0, 2000) || null
   const tags = JSON.stringify([...new Set([...t.tags, ...src.tags])].slice(0, 10))
   const rule = t.depositRule !== 'inherit' ? t.depositRule : src.depositRule
   await env.DB.batch([

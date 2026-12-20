@@ -1,10 +1,11 @@
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
+import { SharedPhoneNotice, useSharedPhone } from '@/components/SharedPhone'
 import { useQuery } from '@tanstack/react-query'
 import { Check, PencilLine, Search, Trash2, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { formatDuration, formatMoney, formatShortDate, formatTime, dayToIso } from '@shared/format'
 import { formatPhone } from '@shared/phone'
-import { addDays, hhmmToMinutes, localDay, toIso, todayLocal } from '@shared/time'
+import { addDays, hhmmToMinutes, localDay, localMinutes, minutesToHHMM, toIso, todayLocal } from '@shared/time'
 import type { ClientListItem, CustomServiceInput, Service } from '@shared/types'
 import { api } from '@/lib/api'
 import { useAction, useBootstrap, useClients } from '@/lib/queries'
@@ -174,7 +175,7 @@ export function DayTimePicker({
             >
               <span className={cx('text-[11px] uppercase', on ? 'text-white/80' : 'text-muted')}>{d === today ? 'hoy' : label[0]}</span>
               <span className="text-lg font-semibold">{label[1]}</span>
-              <span className={cx('text-[11px]', on ? 'text-white/80' : 'text-muted')}>{label[2]}</span>
+              <span className={cx('text-[11px]', on ? 'text-white/80' : 'text-muted')}>{label[label.length - 1]}</span>
             </button>
           )
         })}
@@ -240,6 +241,62 @@ export function DayTimePicker({
   )
 }
 
+/**
+ * When an appointment already happened (registered afterwards): recent days going backwards,
+ * any earlier date, and the time it started. No availability check — it already happened.
+ */
+export function PastDayTimePicker({ value, onChange }: { value: string | null; onChange: (iso: string | null) => void }) {
+  const today = todayLocal()
+  const [day, setDay] = useState(value ? localDay(value) : addDays(today, -1))
+  const [time, setTime] = useState(value ? minutesToHHMM(localMinutes(value)) : '')
+  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, -i)), [today])
+  const update = (d: string, t: string) => {
+    setDay(d)
+    setTime(t)
+    const m = hhmmToMinutes(t)
+    onChange(m == null ? null : toIso(d, m))
+  }
+  const future = value != null && new Date(value).getTime() > Date.now()
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]" role="radiogroup" aria-label="Día en que la atendiste">
+        {days.map((d, i) => {
+          const on = d === day
+          const label = formatShortDate(dayToIso(d)).split(' ')
+          return (
+            <button
+              key={d}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => update(d, time)}
+              className={cx('flex h-16 w-14 shrink-0 snap-start flex-col items-center justify-center rounded-2xl text-sm ring-1', on ? 'bg-wine text-white ring-wine' : 'bg-surface ring-nude')}
+            >
+              <span className={cx('text-[11px] uppercase', on ? 'text-white/80' : 'text-muted')}>{i === 0 ? 'hoy' : i === 1 ? 'ayer' : label[0]}</span>
+              <span className="text-lg font-semibold">{label[1]}</span>
+              <span className={cx('text-[11px]', on ? 'text-white/80' : 'text-muted')}>{label[label.length - 1]}</span>
+            </button>
+          )
+        })}
+      </div>
+      <label className="flex items-center gap-2 text-sm text-muted">
+        Otra fecha:
+        <input
+          type="date"
+          value={day}
+          max={today}
+          min={addDays(today, -365)}
+          onChange={e => e.target.value && e.target.value <= today && update(e.target.value, time)}
+          className="rounded-xl bg-surface px-3 py-2 text-ink ring-1 ring-nude"
+        />
+      </label>
+      <Field label="¿A qué hora llegó?" htmlFor="past-time" error={future ? 'Esa hora aún no ha llegado' : null}>
+        <input id="past-time" type="time" value={time} onChange={e => update(day, e.target.value)} className="h-12 w-40 rounded-2xl bg-surface px-4 ring-1 ring-nude" />
+      </Field>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- client
 
 export function ClientPicker({ value, onChange }: { value: ClientListItem | null; onChange: (c: ClientListItem | null) => void }) {
@@ -249,9 +306,12 @@ export function ClientPicker({ value, onChange }: { value: ClientListItem | null
   const [phone, setPhone] = useState('')
   const [birthday, setBirthday] = useState<string | null>(null)
   const clients = useClients(q)
-  const create = useAction((v: { name: string; phone: string; birthday: string | null }) => api<ClientListItem>('admin/clients', { body: v }), {
+  const shared = useSharedPhone()
+  const create = useAction((v: { name: string; phone: string; birthday: string | null; sharePhone: boolean }) => api<ClientListItem>('admin/clients', { body: v }), {
     invalidate: [['clients']],
+    onError: shared.handle,
     onSuccess: c => {
+      shared.reset()
       onChange(c)
       setCreating(false)
       setBirthday(null)
@@ -278,16 +338,43 @@ export function ClientPicker({ value, onChange }: { value: ClientListItem | null
           <TextInput id="nc-name" value={name} onChange={e => setName(e.target.value)} autoFocus autoComplete="off" />
         </Field>
         <Field label="WhatsApp" htmlFor="nc-phone" hint="10 dígitos, ej. 300 123 4567">
-          <TextInput id="nc-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="off" />
+          <TextInput
+            id="nc-phone"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={e => {
+              setPhone(e.target.value)
+              shared.reset()
+            }}
+            autoComplete="off"
+          />
         </Field>
         <Field label="Cumpleaños (opcional)" htmlFor="nc-bday">
           <BirthdayField id="nc-bday" value={birthday} onChange={setBirthday} />
         </Field>
+        {shared.conflict && (
+          <SharedPhoneNotice
+            message={shared.conflict}
+            loading={create.isPending && !!create.variables?.sharePhone}
+            onConfirm={() => create.mutate({ name, phone, birthday: completeBirthday(birthday), sharePhone: true })}
+          />
+        )}
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => setCreating(false)}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setCreating(false)
+              shared.reset()
+            }}
+          >
             Cancelar
           </Button>
-          <Button className="flex-1" loading={create.isPending} onClick={() => create.mutate({ name, phone, birthday: completeBirthday(birthday) })}>
+          <Button
+            className="flex-1"
+            loading={create.isPending && !create.variables?.sharePhone}
+            onClick={() => create.mutate({ name, phone, birthday: completeBirthday(birthday), sharePhone: false })}
+          >
             Guardar clienta
           </Button>
         </div>

@@ -2,7 +2,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import { ArrowLeft, CalendarPlus, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { capitalize, formatLongDate, formatMoney, formatTime } from '@shared/format'
-import { formatPhone } from '@shared/phone'
+import { formatPhone, isSharedPhone } from '@shared/phone'
 import { addDays, daysBetween, localDay, todayLocal } from '@shared/time'
 import type { ClientDetail as Detail, DepositRule } from '@shared/types'
 import { api } from '@/lib/api'
@@ -11,6 +11,7 @@ import { WhatsAppButton } from '@/lib/whatsapp'
 import { Button, Card, ErrorBox, Field, Picker, SectionTitle, Sheet, Skeleton, SkeletonList, TextArea, TextInput } from '@/components/ui'
 import { AppointmentCard } from './AppointmentCard'
 import { BirthdayField, completeBirthday } from '@/components/BirthdayField'
+import { SharedPhoneNotice, useSharedPhone } from '@/components/SharedPhone'
 import { photoUrl } from '@shared/media'
 import { Thumb } from '@/components/photos'
 import { AppointmentSheet } from './AppointmentSheet'
@@ -57,7 +58,10 @@ export function ClientDetail() {
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-4xl leading-tight font-semibold">{c.name}</h1>
-          <p className="text-muted">{formatPhone(c.phone)}</p>
+          <p className="text-muted">
+            {formatPhone(c.phone)}
+            {isSharedPhone(c.phone) && <span className="text-sm"> · WhatsApp compartido</span>}
+          </p>
           {c.birthday && <p className="text-sm text-muted">🎂 {birthdayLabel(c.birthday)}</p>}
         </div>
         <Button size="sm" variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>
@@ -186,19 +190,24 @@ const ruleOptions: { value: DepositRule; label: string; hint: string }[] = [
 
 function EditClientSheet({ c, onClose }: { c: Detail; onClose: () => void }) {
   const [name, setName] = useState(c.name)
-  const [phone, setPhone] = useState(c.phone)
+  const [phone, setPhone] = useState(formatPhone(c.phone))
   const [bday, setBday] = useState<string | null>(c.birthday)
   const [notes, setNotes] = useState(c.notes ?? '')
   const [rule, setRule] = useState<DepositRule>(c.depositRule)
   const birthday = completeBirthday(bday)
-  const save = useAction(() => api(`admin/clients/${c.id}`, { method: 'PATCH', body: { name, phone, birthday, notes, depositRule: rule } }), { success: 'Clienta actualizada', onSuccess: onClose })
+  const shared = useSharedPhone()
+  const save = useAction((sharePhone: boolean) => api(`admin/clients/${c.id}`, { method: 'PATCH', body: { name, phone, birthday, notes, depositRule: rule, sharePhone } }), {
+    success: 'Clienta actualizada',
+    onError: shared.handle,
+    onSuccess: onClose,
+  })
   return (
     <Sheet
       open
       onClose={onClose}
       title="Editar clienta"
       footer={
-        <Button block size="lg" loading={save.isPending} onClick={() => save.mutate(undefined)}>
+        <Button block size="lg" loading={save.isPending && !save.variables} onClick={() => save.mutate(false)}>
           Guardar
         </Button>
       }
@@ -208,8 +217,18 @@ function EditClientSheet({ c, onClose }: { c: Detail; onClose: () => void }) {
           <TextInput id="ec-name" value={name} onChange={e => setName(e.target.value)} />
         </Field>
         <Field label="WhatsApp" htmlFor="ec-phone">
-          <TextInput id="ec-phone" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} />
+          <TextInput
+            id="ec-phone"
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={e => {
+              setPhone(e.target.value)
+              shared.reset()
+            }}
+          />
         </Field>
+        {shared.conflict && <SharedPhoneNotice message={shared.conflict} loading={save.isPending && !!save.variables} onConfirm={() => save.mutate(true)} />}
         <Field label="Cumpleaños" htmlFor="ec-bday">
           <BirthdayField id="ec-bday" value={bday} onChange={setBday} />
         </Field>

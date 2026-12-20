@@ -1,3 +1,4 @@
+import { contactPhone } from './phone'
 import { firstName, formatLongDate, formatMoney, formatTime } from './format'
 import { paymentText } from './payments'
 import type { AppointmentServiceLine, BusinessSettings, DepositSettings, PaymentAccount } from './types'
@@ -69,4 +70,4 @@ export function renderMessage(template: string, ctx: MessageContext): RenderedMe
   return { text, missing: [...new Set(missing)] }
 }
 
-export const whatsappUrl = (phone: string, text?: string) => `https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : ''}`
+export const whatsappUrl = (phone: string, text?: string) => `https://wa.me/${contactPhone(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`
