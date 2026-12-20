@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, Check, ChevronRight, Clock, Gift, Phone, UserCheck, UserX, Wallet, X } from 'lucide-react'
+import { CalendarClock, Check, ChevronRight, Clock, Gift, Pencil, Phone, UserCheck, UserX, Wallet, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatDuration, formatLongDate, formatMoney, formatTime, capitalize } from '@shared/format'
 import { formatPhone } from '@shared/phone'
@@ -9,7 +9,7 @@ import { api } from '@/lib/api'
 import { keys, useAction, useBootstrap, useClient } from '@/lib/queries'
 import { WhatsAppButton } from '@/lib/whatsapp'
 import { Button, Card, ErrorBox, Field, MoneyInput, Picker, Sheet, Skeleton, SkeletonList, TextArea, TextInput, Toggle } from '@/components/ui'
-import { DayTimePicker, ServiceChips, servicesSummary } from './pickers'
+import { CustomServices, customPayload, DayTimePicker, ServiceChips, servicesSummary, type CustomDraft } from './pickers'
 import { photoUrl } from '@shared/media'
 import type { AppointmentPhoto } from '@shared/types'
 import { PhotoUploadButton, Thumb } from '@/components/photos'
@@ -18,7 +18,7 @@ import { ShareQrButton } from './PaymentsPage'
 import { Images, Trash2 } from 'lucide-react'
 import { depositLabel, methodOptions, StatusBadge } from './status'
 
-type View = 'detail' | 'reschedule' | 'checkout' | 'cancel' | 'deposit'
+type View = 'detail' | 'reschedule' | 'services' | 'checkout' | 'cancel' | 'deposit'
 
 export function AppointmentSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const [view, setView] = useState<View>('detail')
@@ -28,6 +28,7 @@ export function AppointmentSheet({ id, onClose }: { id: string | null; onClose: 
   const titles: Record<View, string> = {
     detail: a ? a.clientName : 'Cita',
     reschedule: 'Reprogramar',
+    services: 'Cambiar servicios',
     checkout: a?.complimentary ? 'Terminar cita' : 'Terminar y cobrar',
     cancel: 'Cancelar cita',
     deposit: 'Abono recibido',
@@ -40,6 +41,8 @@ export function AppointmentSheet({ id, onClose }: { id: string | null; onClose: 
         <ErrorBox message="No se pudo cargar la cita." onRetry={() => q.refetch()} />
       ) : view === 'reschedule' ? (
         <Reschedule a={a} done={() => setView('detail')} />
+      ) : view === 'services' ? (
+        <EditServices a={a} done={() => setView('detail')} />
       ) : view === 'checkout' ? (
         <Checkout a={a} done={() => setView('detail')} />
       ) : view === 'cancel' ? (
@@ -115,6 +118,11 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
           <p className="flex justify-between text-sm text-sage">
             <span>Pagado</span> <span>{formatMoney(a.paid)}</span>
           </p>
+        )}
+        {a.status !== 'cancelled' && a.status !== 'no_show' && (
+          <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} disabled={!!busy} onClick={() => setView('services')}>
+            Agregar o cambiar servicios
+          </Button>
         )}
       </Card>
 
@@ -269,6 +277,93 @@ function Detail({ a, setView, onClose }: { a: AppointmentSummary; setView: (v: V
           Guardar nota
         </Button>
       )}
+    </div>
+  )
+}
+
+/**
+ * What was actually done can change on the spot (she asked for one more service). Editable before,
+ * during and after the appointment; on an already charged one, the extra money is charged here too.
+ */
+function EditServices({ a, done }: { a: AppointmentSummary; done: () => void }) {
+  const { data } = useBootstrap()
+  const [serviceIds, setServiceIds] = useState<string[]>(() => a.services.map(s => s.serviceId).filter((x): x is string => !!x))
+  const [custom, setCustom] = useState<CustomDraft[]>(() =>
+    a.services.filter(s => !s.serviceId).map((s, i) => ({ key: `old-${i}`, name: s.name, price: s.price ?? 0, durationMin: s.durationMin })),
+  )
+  const summary = servicesSummary(data?.services ?? [], serviceIds, custom)
+  const charged = a.status === 'completed' && !a.complimentary
+  // A service without price makes the total unknown: she types what she charged.
+  const difference = summary.total == null ? null : summary.total - a.paid
+  const showCharge = charged && (difference == null || difference > 0)
+  const [chargeExtra, setChargeExtra] = useState(true)
+  const [extra, setExtra] = useState<number | null>(null)
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const extraAmount = extra ?? (difference != null && difference > 0 ? difference : null)
+  const charging = showCharge && chargeExtra && (extraAmount ?? 0) > 0
+
+  const save = useAction(
+    () =>
+      api<AppointmentSummary>(`admin/appointments/${a.id}/services`, {
+        body: { serviceIds, customServices: customPayload(custom), extraPayment: charging ? { amount: extraAmount, method } : null },
+      }),
+    { success: charging ? 'Servicios actualizados y cobro guardado' : 'Servicios actualizados', onSuccess: done },
+  )
+
+  return (
+    <div className="flex flex-col gap-5">
+      <section>
+        <h3 className="mb-1 font-semibold">Servicios de la cita</h3>
+        <p className="mb-3 text-sm text-muted">Marca lo que le hiciste. Si se antojó de algo más, agrégalo aquí.</p>
+        <ServiceChips selected={serviceIds} onChange={setServiceIds} />
+      </section>
+      <CustomServices value={custom} onChange={setCustom} />
+
+      <Card className="flex flex-col gap-1 text-[15px]">
+        <p className="flex justify-between">
+          <span className="text-muted">Antes</span> <span className="tabular-nums">{formatMoney(a.expectedTotal)}</span>
+        </p>
+        <p className="flex justify-between font-semibold">
+          <span>Nuevo total</span> <span className="tabular-nums">{a.complimentary ? 'Obsequio 🎁' : formatMoney(summary.total)}</span>
+        </p>
+        <p className="text-sm text-muted">Duración: {formatDuration(summary.duration)}</p>
+        {charged && (
+          <p className="flex justify-between text-sm text-sage">
+            <span>Ya te pagó</span> <span className="tabular-nums">{formatMoney(a.paid)}</span>
+          </p>
+        )}
+      </Card>
+
+      {showCharge && (
+        <div className="flex flex-col gap-3">
+          <Toggle
+            checked={chargeExtra}
+            onChange={setChargeExtra}
+            label={difference != null ? `Cobrar la diferencia (${formatMoney(difference)})` : 'Cobrar lo de más'}
+            description={difference != null ? 'Apágalo si no te pagó lo de más.' : 'Un servicio no tiene precio: escribe cuánto te pagó de más.'}
+          />
+          {chargeExtra && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Te pagó" htmlFor="es-extra">
+                <MoneyInput id="es-extra" value={extraAmount} onChange={setExtra} />
+              </Field>
+              <Field label="Método" htmlFor="es-method">
+                <Picker id="es-method" label="Método de pago" value={method} onChange={setMethod} options={methodOptions} />
+              </Field>
+            </div>
+          )}
+        </div>
+      )}
+      {!charged && a.status !== 'completed' && <p className="text-sm text-muted">El nuevo total es el que te aparece al momento de cobrar.</p>}
+
+      <div className="flex gap-2">
+        <Button variant="ghost" onClick={done}>
+          Volver
+        </Button>
+        <Button className="flex-1" size="lg" disabled={!summary.hasMain} loading={save.isPending} onClick={() => save.mutate(undefined)}>
+          {charging ? `Guardar y cobrar ${formatMoney(extraAmount!)}` : 'Guardar servicios'}
+        </Button>
+      </div>
     </div>
   )
 }
